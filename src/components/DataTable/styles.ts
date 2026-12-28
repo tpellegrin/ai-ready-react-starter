@@ -24,22 +24,24 @@ export const _DataTableRoot = styled.div`
   width: 100%;
 `;
 
-/** One line: the label, and the select at the end. */
+/** The label, and the select at the end of the line or, if too wide, below. */
 export const _DataTableSortSelect = styled.label<{ $columns: ColumnCount }>`
   ${typography.captionMd}
 
   display: flex;
-  gap: ${({ theme }) => theme.spacers.sm};
+  flex-wrap: wrap;
+  gap: ${({ theme }) => `${theme.spacers.xs} ${theme.spacers.sm}`};
   align-items: center;
   justify-content: space-between;
   margin-bottom: ${({ theme }) => theme.spacers.sm};
   color: ${({ theme }) => theme.colors.text.secondary};
   white-space: nowrap;
 
-  /* The select, as wide as its longest option at most. */
+  /* The select, as wide as its longest option. */
   > * {
-    flex: 0 1 16rem;
+    flex: 0 1 max-content;
     min-width: 0;
+    max-width: 100%;
   }
 
   ${asTable} {

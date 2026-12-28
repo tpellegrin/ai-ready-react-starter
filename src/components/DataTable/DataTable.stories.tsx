@@ -252,6 +252,53 @@ export const Busy: Story = {
   },
 };
 
+/** Room for the text of a select, and what its longest option needs. */
+const textRoom = (select: HTMLSelectElement) => {
+  const { fontWeight, fontSize, fontFamily, paddingLeft, paddingRight } =
+    getComputedStyle(select);
+  const text = document.createElement('canvas').getContext('2d');
+  if (!text) throw new Error('This browser cannot measure text');
+  text.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+  return {
+    given:
+      select.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+    needed: Math.max(
+      ...[...select.options].map(({ text: name }) =>
+        Math.floor(text.measureText(name).width),
+      ),
+    ),
+  };
+};
+
+/** The select moves below its label before it cuts off what it says. */
+export const LongSortNames: Story = {
+  render: () => (
+    <div style={{ width: '22.5rem' }}>
+      <DataTable
+        label="Items"
+        columns={[
+          {
+            id: 'changed',
+            header: 'Date of the last change',
+            isRowHeader: true,
+            sortKey: 'changed',
+            cell: (item: Item) => item.name,
+          },
+        ]}
+        rows={ITEMS}
+        getRowKey={(item) => item.id}
+        sort={{ key: 'changed', direction: 'desc' }}
+        onSortChange={fn()}
+      />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await document.fonts.ready;
+    const { given, needed } = textRoom(canvas.getByRole('combobox'));
+    await expect(given).toBeGreaterThanOrEqual(needed);
+  },
+};
+
 export const PseudoLocale: Story = {
   args: { width: '20rem' },
   globals: { locale: 'pseudo' },

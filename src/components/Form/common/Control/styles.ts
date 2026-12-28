@@ -140,6 +140,11 @@ export const _ControlField = styled.input<{
   color: ${({ theme }) => theme.colors.text.primary};
   cursor: inherit;
 
+  /* A choice longer than its select ends in "…", not in half a letter. */
+  &:is(select) {
+    text-overflow: ellipsis;
+  }
+
   /* Remove native spin buttons in Chrome, Safari, Edge (WebKit/Blink) */
   &[type='number']::-webkit-outer-spin-button,
   &[type='number']::-webkit-inner-spin-button {
