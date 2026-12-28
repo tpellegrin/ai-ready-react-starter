@@ -4,11 +4,11 @@ import {
   currentAppPath,
   expect,
   expectFlowSettled,
-  fakeSessionApi,
   gotoApp,
-  signInWithForm,
+  openMenu,
   test,
 } from '../fixtures';
+import { DASHBOARD, fakeSessionApi, signInWithForm } from '../session';
 
 /**
  * Multi-step flow and session journeys on a real build: slide transitions
@@ -62,7 +62,7 @@ test('a new user moves forward and back through onboarding, then reaches the das
   await expect(
     page.getByRole('heading', { level: 1, name: 'Dashboard' }),
   ).toBeVisible();
-  expect(currentAppPath(page)).toBe('/');
+  expect(currentAppPath(page)).toBe(DASHBOARD);
   expect(api.calls.onboarding).toBe(1);
 });
 
@@ -93,12 +93,13 @@ test('a failed sign-out keeps the (still valid) session and explains; retrying s
   page,
 }) => {
   const api = await fakeSessionApi(page, { signedIn: true });
-  await gotoApp(page, '/');
+  await gotoApp(page, DASHBOARD);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Dashboard' }),
   ).toBeVisible();
 
   api.fail('signOut', 503);
+  await openMenu(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('alert')).toContainText(
     "We couldn't sign you out",
@@ -109,7 +110,14 @@ test('a failed sign-out keeps the (still valid) session and explains; retrying s
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: /^Welcome to / }),
+    page.getByRole('heading', {
+      level: 1,
+      // starter:welcome-start
+      name: /^Welcome to /,
+      // starter:welcome-else
+      // name: 'Sign in',
+      // starter:welcome-end
+    }),
   ).toBeVisible();
   expect(api.calls.signOut).toBe(2);
 });

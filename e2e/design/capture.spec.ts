@@ -7,12 +7,15 @@ import type { Locator, Page } from '@playwright/test';
 import {
   axeViolations,
   expect,
-  fakeSessionApi,
   gotoApp,
   settleMotion,
   test,
+  tooWide,
   waitForRouteTransition,
 } from '../fixtures';
+// starter:session-start
+import { fakeSessionApi } from '../session';
+// starter:session-end
 
 import { captureScroll } from './scroll';
 
@@ -34,10 +37,10 @@ import { captureScroll } from './scroll';
  */
 type LocatorSpec = {
   role?: string;
-  name?: string;
+  name?: string | string[];
   level?: number;
-  label?: string;
-  text?: string;
+  label?: string | string[];
+  text?: string | string[];
   testId?: string;
   exact?: boolean;
 };
@@ -91,27 +94,73 @@ const playwrightVersion = (
   }
 ).version;
 
-const describeLocator = (spec: LocatorSpec) =>
-  spec.role
-    ? `role=${spec.role}${spec.name ? ` name="${spec.name}"` : ''}${spec.level ? ` level=${spec.level}` : ''}`
+const describeLocator = (spec: LocatorSpec) => {
+  const quoted = (texts: string | string[]) =>
+    `"${[texts].flat().join('" or "')}"`;
+  return spec.role
+    ? `role=${spec.role}${spec.name ? ` name=${quoted(spec.name)}` : ''}${spec.level ? ` level=${spec.level}` : ''}`
     : spec.label
-      ? `label="${spec.label}"`
+      ? `label=${quoted(spec.label)}`
       : spec.text
-        ? `text="${spec.text}"`
+        ? `text=${quoted(spec.text)}`
         : `testId="${spec.testId ?? ''}"`;
+};
 
-const find = (page: Page, spec: LocatorSpec): Locator => {
+/** Any of several texts, compared the way Playwright compares one. */
+const anyOf = (texts: string | string[], exact = false) => {
+  if (typeof texts === 'string') return texts;
+  const pattern = texts
+    .map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+  return exact ? new RegExp(`^(?:${pattern})$`) : new RegExp(pattern, 'i');
+};
+
+const find = (
+  page: Page,
+  spec: LocatorSpec,
+  { includeHidden = false } = {},
+): Locator => {
   const exact = spec.exact === undefined ? {} : { exact: spec.exact };
   if (spec.role) {
     return page.getByRole(spec.role as Parameters<Page['getByRole']>[0], {
-      ...(spec.name === undefined ? {} : { name: spec.name }),
+      includeHidden,
+      ...(spec.name === undefined
+        ? {}
+        : { name: anyOf(spec.name, spec.exact) }),
       ...(spec.level === undefined ? {} : { level: spec.level }),
       ...exact,
     });
   }
-  if (spec.label) return page.getByLabel(spec.label, exact);
-  if (spec.text) return page.getByText(spec.text, exact);
+  if (spec.label) return page.getByLabel(anyOf(spec.label, spec.exact), exact);
+  if (spec.text) return page.getByText(anyOf(spec.text, spec.exact), exact);
   return page.getByTestId(spec.testId ?? '');
+};
+
+const LOCALES = 'src/i18n/locales';
+/** A language the app loads when it is used, unlike the base language. */
+const loadedLanguage = fs
+  .readdirSync(LOCALES)
+  .map((file) => path.basename(file, '.json'))
+  .find((locale) => !['en-US', 'pseudo'].includes(locale));
+
+/**
+ * No browser speaks "pseudo" and no build contains its texts. The page
+ * opens in a language it loads on demand, and gets these texts instead.
+ */
+const servePseudo = async (page: Page) => {
+  if (!loadedLanguage) {
+    throw new Error(
+      `"locale": "pseudo" needs a second language in ${LOCALES} to stand in for; use "en-US".`,
+    );
+  }
+  await page.route(
+    new RegExp(`/assets/${loadedLanguage}-[\\w-]+\\.js$`),
+    (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `export default ${fs.readFileSync(`${LOCALES}/pseudo.json`, 'utf8')}`,
+      }),
+  );
 };
 
 /** Declared API responses; anything else is recorded as undeclared. */
@@ -127,10 +176,12 @@ const routeApi = async (
     );
     return route.abort();
   });
+  // starter:session-start
   await fakeSessionApi(page, {
     signedIn: scenario.session !== 'guest',
     needsOnboarding: scenario.session === 'needs-onboarding',
   });
+  // starter:session-end
   const queues = new Map<string, ApiResponse[]>();
   for (const response of scenario.api) {
     const key = `${response.method} ${response.path}`;
@@ -246,22 +297,23 @@ for (const scenario of manifest.scenarios) {
       deviceScaleFactor: scenario.deviceScaleFactor,
       isMobile: scenario.mobile,
       hasTouch: scenario.mobile,
-      locale: scenario.locale,
+      locale:
+        scenario.locale === 'pseudo'
+          ? (loadedLanguage ?? 'en-US')
+          : scenario.locale,
       colorScheme: scenario.colorScheme,
       reducedMotion: scenario.reducedMotion,
       // Error states the scenario declares log the failed request, and so
       // does a guest's session check (401), as in the production e2e specs.
+      // One pattern: Playwright reads a second item as options.
       allowedConsoleErrors: [
-        ...new Set([
-          ...scenario.api.filter((a) => a.status >= 400).map((a) => a.status),
-          ...(scenario.session === 'guest' ? [401] : []),
-        ]),
-      ].map(
-        (status) =>
-          new RegExp(
-            `Failed to load resource: the server responded with a status of ${status}`,
-          ),
-      ),
+        new RegExp(
+          `Failed to load resource: the server responded with a status of (?:${[
+            401,
+            ...scenario.api.map((a) => a.status).filter((s) => s >= 400),
+          ].join('|')})`,
+        ),
+      ],
     });
 
     test(scenario.id, async ({ page, browser }, testInfo) => {
@@ -277,6 +329,7 @@ for (const scenario of manifest.scenarios) {
       let failure: Error | null = null;
       try {
         await routeApi(page, scenario, unexpected);
+        if (scenario.locale === 'pseudo') await servePseudo(page);
         await gotoApp(page, scenario.route);
 
         phase = 'steps';
@@ -390,7 +443,14 @@ for (const scenario of manifest.scenarios) {
         };
         result.regions = await Promise.all(
           scenario.regions.map(async (region) => {
-            const locator = find(page, region.locator);
+            let locator = find(page, region.locator);
+            if (!(await locator.count())) {
+              // An open dialog hides the page behind it from assistive
+              // technology, not from the eye.
+              locator = find(page, region.locator, {
+                includeHidden: true,
+              }).filter({ visible: true });
+            }
             const count = await locator.count();
             if (!count) {
               return {
@@ -420,6 +480,7 @@ for (const scenario of manifest.scenarios) {
             .slice(0, 3)
             .map((node) => node.target.join(' ')),
         }));
+        result.tooWide = await tooWide(page);
         result.environment = {
           url: page.url(),
           route: scenario.route,

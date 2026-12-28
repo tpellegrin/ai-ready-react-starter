@@ -2,6 +2,7 @@ import {
   currentAppPath,
   expect,
   gotoApp,
+  openMenu,
   test,
   waitForRouteTransition,
 } from '../fixtures';
@@ -10,7 +11,7 @@ test('a new user signs in, completes onboarding and signs out', async ({
   page,
 }) => {
   await gotoApp(page);
-  await page.getByRole('link', { name: /^Sign In/ }).click();
+  await page.getByRole('link', { name: /^Sign in/ }).click();
 
   await page.getByLabel('Email').fill('new.user@example.com');
   await page.getByLabel('Password').fill('secret');
@@ -29,6 +30,7 @@ test('a new user signs in, completes onboarding and signs out', async ({
     page.getByRole('heading', { level: 1, name: 'Dashboard' }),
   ).toBeVisible();
 
+  await openMenu(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Starter overview' }),

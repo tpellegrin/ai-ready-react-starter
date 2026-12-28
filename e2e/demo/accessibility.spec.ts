@@ -1,10 +1,11 @@
 import {
   expect,
+  expectFitsSmallScreen,
   expectNoA11yViolations,
   gotoApp,
-  seedDemoSession,
   test,
 } from '../fixtures';
+import { seedDemoSession } from './fixtures';
 
 test.describe('guest pages', () => {
   for (const [path, heading] of [
@@ -13,7 +14,9 @@ test.describe('guest pages', () => {
     ['/welcome', null],
     ['/does-not-exist', 'Page not found'],
   ] as const) {
-    test(`${path} has no axe violations`, async ({ page }) => {
+    test(`${path} has no axe violations, and fits a small phone`, async ({
+      page,
+    }) => {
       await gotoApp(page, path);
       if (heading) {
         await expect(
@@ -23,6 +26,7 @@ test.describe('guest pages', () => {
         await expect(page.getByRole('main')).toBeVisible();
       }
       await expectNoA11yViolations(page);
+      await expectFitsSmallScreen(page);
     });
   }
 });
@@ -41,7 +45,7 @@ test.describe('signed-in pages', () => {
   });
 
   // starter:reference-start
-  test('resources (list and open dialog) have no axe violations', async ({
+  test('resources (list and open dialog) have no axe violations, and fit a small phone', async ({
     page,
   }) => {
     await gotoApp(page, '/resources');
@@ -51,6 +55,7 @@ test.describe('signed-in pages', () => {
     await page.getByRole('button', { name: 'New resource' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoA11yViolations(page);
+    await expectFitsSmallScreen(page);
   });
   // starter:reference-end
 });
