@@ -1,40 +1,45 @@
-# Recipe: add a page or route
+# Recipe: add a page
 
 ```bash
-pnpm gen view Reports --group user --dry-run      # review the plan
-pnpm gen view Reports --group user [--path /reports] [--feature reports] [--nav] [--eager]
-pnpm gen view Pricing --group guest               # a public page
+pnpm gen view About --group public --nav --dry-run   # what would change
+pnpm gen view About --group public --nav
 ```
 
-This creates `src/views/<group>/<Page>/index.tsx` (signed-in pages compose
-`UserPageLayout`, which renders the page `h1`; public pages own their `main`
-and `h1`), adds the path to `src/globals/paths.ts`, registers the route in
-`src/views/<group>/index.tsx` (lazy unless `--eager`), adds its copy to
-every locale and a test that renders it through the real router. Options:
+It writes `src/views/<group>/<Page>` with its test, declares the address in
+`src/globals/paths.ts`, registers the route (loaded on demand unless
+`--eager`) and adds its texts to every language.
 
-- `--feature <name>` renders the generated feature's panel (`<Name>Panel`);
-  otherwise compose features' public components by hand.
-- `--nav` links it from the signed-in navigation.
-- `--path` defaults to the kebab-cased name.
+**Which group?** Who should be able to open it:
 
-By hand, the same steps are: path in `paths.ts` (never hard-code paths in
-views), view folder, route entry
-(`{ path: paths.x, lazy: () => import('./X').then(({ X }) => ({ Component: X })) }`),
-copy, test.
+- `public`: everyone, whatever the session. Composes `PublicPageLayout`.
 
-Then:
+<!-- starter:session-start -->
 
-- Link to it with `LinkBase to={paths.x}`.
-- Page state that should be shareable (filters, tabs) belongs in the URL:
-  `useSearchParams` in the page's `logic.ts`, updated with `replace`
-  ([routing](../routing.md#route-definitions)).
-- To keep a heavy page out of the initial bundle for good, add its module to
-  `LAZY_MODULES` in `scripts/check-build.mjs`.
-- Deep links into protected pages from the guest group land on sign-in with
-  `returnTo`, and on the page after sign-in (and after required onboarding).
+- `user`: signed-in people. Composes `UserPageLayout`.
+- `guest`: only people who are signed out, such as sign-up. Somebody who is
+  signed in cannot open it: a pricing or help page is `public`.
+- Required onboarding is a flow of its own: edit `src/views/onboarding`.
 
-Which group: `user` for signed-in pages, `guest` for public ones; the
-`onboarding` group holds the required onboarding flow only. Multi-step
-journeys go under `/flow/<flow>/<step>`: `pnpm gen flow`
-([flows.md](../flows.md)). Group selection, unknown paths and `returnTo`:
-[routing.md](../routing.md).
+<!-- starter:session-end -->
+
+**Options**
+
+- `--path /somewhere` (default: the name in kebab-case).
+- `--feature <name>` shows that feature: its list, or with `--entry detail` one
+  record, at a path with a parameter ([collections](collections.md)).
+- `--nav` links it from the header of its group.
+- `--label pt-BR=Sobre` gives its name in another language; what is missing is
+  recorded and listed by `pnpm i18n:release`.
+
+**Then**
+
+- Say what the page is for. Without screenshots:
+  [design-from-brief](design-from-brief.md); with them:
+  [compose-from-images](compose-from-images.md).
+- Link to it with `LinkBase`, or `ButtonLink` for the main action, and
+  `paths.x`.
+- What should survive sharing and reloading goes into the address
+  ([routing](../routing.md#what-belongs-in-the-address)).
+
+Several steps with Back and progress are a flow:
+`pnpm gen flow <id> --group … --steps a,b,c` ([flows](../flows.md)).

@@ -21,7 +21,7 @@ This ensures a high level of code quality and prevents regressions. Automating t
 
 ## Change guidance
 
-Modify the `validate` script in `package.json` if new quality tools are added. Ensure the CI configuration (`.github/workflows/`) remains in sync with the validation script.
+Add a step to `scripts/lib/verify-steps.mjs` and, if it is a job of its own, to `.github/workflows/ci.yml`; `pnpm docs:check` fails when the two disagree.
 
 ## Amendment (2026-10)
 
@@ -46,3 +46,17 @@ Modify the `validate` script in `package.json` if new quality tools are added. E
   the current diff; it is for iteration, not merge readiness.
 - New checks: translation placeholders, the flow contract, docs references,
   tooling tests (`pnpm test:tooling`).
+
+## Amendment (2026-12): products verify as products
+
+- Whether this is the starter or a product comes from the validated manifest.
+  A product has no adoption check at all; the first adoption removes it.
+  There is no flag or variable for nested runs any more. The old one hid that
+  an adopted product's own `pnpm verify` failed.
+- `performance-budgets.json` has one flat list of limits per kind of build
+  (the demo and websites bring their own file), in kB as downloaded.
+  `onDemandJs` limits what one page may add. The total of all JavaScript is
+  still printed but has no limit: it grew with every feature and said nothing
+  about anybody's visit.
+- Sizes when this was written: first JavaScript 169 kB (it was 184), fonts
+  before the first text 48 kB (they were a megabyte of TTF).

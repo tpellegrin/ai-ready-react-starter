@@ -101,3 +101,18 @@ declarative (no scripts in plans). Add comparison rules as pure functions
 in `scripts/lib/design/geometry.mjs` with tests. Update the recipe, the
 demonstration fixtures (their overlay hashes fail when templates change)
 and this record together.
+
+## Amendment (2026-12): tasks without images
+
+- `pnpm design init <task> --brief "…"` starts a plan from words. Ten
+  questions take the place of the references, and `check --ready` fails while
+  one is unanswered. The rest of the workflow is the same.
+  Recipe: `docs/recipes/design-from-brief.md`.
+- A plan names what is on the page once, in English. For a capture in another
+  language each name is looked up in the project's messages; until now such
+  captures reported every region as missing.
+- A capture lists regions that are `hidden` in it. The check wants them hidden
+  there and visible everywhere else, so folding the navigation away on a phone
+  is a decision in the plan, not a missing region.
+- `"locale": "pseudo"` works. It was accepted before, but no browser can start
+  in it.

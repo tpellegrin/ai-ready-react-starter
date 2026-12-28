@@ -42,3 +42,22 @@ Add new routes to the appropriate route array in `src/views/guest/index.tsx`, `s
   user routes) and opened when onboarding completes
   (`src/containers/routing/routerSession.ts`); the hash router factory
   applies a start path that differs from the URL.
+
+## Amendment (2026-12): public pages, records, one list of routes
+
+- Three kinds of pages, by who opens them: `public` (everyone, whatever the
+  session), `guest` (only signed out, such as sign-up), `user`. Public pages
+  do not wait for the session check and stay mounted when it answers. An
+  address in two groups is refused by a test over the real route tables and by
+  `pnpm gen view`. Guest-only was not enough: signing in made such pages
+  unreachable.
+- Paths may have parameters (`/invoices/:id`). `buildPath` encodes them and is
+  typed from the pattern, `useSearchCriteria` keeps search, filter and page in
+  the address, and `returnTo` accepts the patterns of the user routes.
+- `lazy:` in `src/views/<group>/index.tsx` is the only place that says a page
+  loads on demand. `pnpm check:build` reads the route tables and compares them
+  with the build. It used to have its own list, which nobody updated.
+- Back returns to the scroll position; a link opens a page at its top.
+- `Redirect` replaces `<Navigate>`, which goes only once: interrupted by a second
+  click, it left an empty page. Pages decide by their own address
+  (`useOwnLocation`), because one that fades out already reads the next one's.

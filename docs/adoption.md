@@ -1,56 +1,79 @@
 # Adoption guide
 
-How to turn the starter into your product. Most of the work is automated
-and verified; the rest is replacing the few placeholder screens and
-building your features with the generators.
-
-## What is what
-
-| Kind                                      | Where                                                                                                                                                                                                                                        | On adoption                                                                  |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| **Infrastructure**                        | `src/config`, `src/api`, `src/auth`, `src/forms`, `src/components`, `src/styles`, `src/i18n`, `src/hooks`, `src/utils`, `src/globals`, `src/flows`, `src/guards`, `src/containers`, `src/mocks` (session + helpers), `src/test`, scripts, CI | Keep; extend                                                                 |
-| **Demo** (group `demo`)                   | `src/demo` (DemoHub start page, demo auth adapter, public onboarding preview), `.env.demo`, `pnpm build:demo`, the GitHub Pages workflow, `e2e/demo`                                                                                         | `pnpm adopt --remove-demo`                                                   |
-| **Reference feature** (group `reference`) | `src/features/resources`, `src/views/user/Resources`, its route, nav link, Dashboard card, mocks, copy, tests and doc paragraphs                                                                                                             | `pnpm adopt --remove-reference` once your first feature follows its patterns |
-| **Placeholder screens**                   | `views/guest/Welcome`, `views/guest/SignIn`, `views/user/Dashboard`, `views/onboarding/*`                                                                                                                                                    | Replace by hand (below)                                                      |
-
-The groups are declared in `starter.manifest.json`. Keep that file: it
-records the starter version, which groups were removed and — from the first
-adoption run — the starter commit the project started from
-(`adoption.starterRevision`, `uncommittedChanges` if the tree was dirty).
-Run the first adoption on a fresh clone, before your own commits, so that
-commit is the starter's.
-
-## What changes for you and your agents
-
-Before adoption (`adoption: null`) the repository is the starter, and
-everything stays domain-neutral. After the first `pnpm adopt` it is **your
-product**: AGENTS.md's rules switch accordingly.
-
-- **Use your domain.** Features, views, copy, tests and fixtures use your
-  real terms (`invoices`, `Patient`, `checkout`) and business rules.
-- **Keep the architecture.** Shared layers (`src/components`, `src/api`,
-  `src/auth`, `src/forms`, `src/styles`, …) stay neutral and reusable; the
-  layer matrix, component public APIs, data/forms/session patterns, copy,
-  accessibility and every check still apply.
-- **Keep the tools.** `pnpm gen`, `pnpm catalog`, `pnpm verify` and their
-  `starter:gen` markers keep working after adoption (proven by
-  `pnpm adopt:check`).
-- **Evolve deliberately.** Budgets, floors and rules grow with the product
-  ([guardrails](guardrails.md#evolving-limits-deliberately)); record
-  architecture changes as ADRs.
-
-## 1. Remove starter-only code
+How the starter becomes your product: choose what kind of product it is, let
+`pnpm adopt` remove the rest, then replace the placeholder screens and build
+with the generators.
 
 ```bash
-pnpm adopt --remove-demo --dry-run     # shows every file, region, script and i18n key it would touch
-pnpm adopt --remove-demo               # add --remove-reference when you are ready
+pnpm adopt --profile application --remove-demo --dry-run   # what would happen
+pnpm adopt --profile application --remove-demo
+git add -A && git commit -m "chore: adopt the starter"     # later releases start here
 pnpm validate
 ```
 
-`adopt` deletes the files listed in the manifest, removes package scripts
-and i18n keys, regenerates the pseudo-locale, rewrites the marked regions in
-shared files (code, config and Markdown) and formats the result. Marked
-regions in code look like this:
+## Profiles
+
+Choose once, with the first adoption.
+
+| Profile       | The product                                                                     | "/" shows          | Accounts                               |
+| ------------- | ------------------------------------------------------------------------------- | ------------------ | -------------------------------------- |
+| `application` | People sign in and work. The default                                            | their dashboard    | sign-in, onboarding, protected pages   |
+| `public`      | A website everyone can open. Needs no backend, no credentials, no API address   | a public home page | none, and none of their code           |
+| `mixed`       | Both: public pages that stay reachable before and after sign-in, beside the app | a public home page | as `application`; the app is at `/app` |
+
+| What each command removes     | `application`             | `public` | `mixed`                   |
+| ----------------------------- | ------------------------- | -------- | ------------------------- |
+| The demo                      | with `--remove-demo`      | always   | always                    |
+| The reference feature         | with `--remove-reference` | always   | with `--remove-reference` |
+| Accounts and protected pages  | stays                     | always   | stays                     |
+| The Welcome page of guests    | stays                     | always   | always                    |
+| Checks only the starter needs | always                    | always   | always                    |
+
+The preview says the same for your project, group by group, and then file by
+file.
+
+An application gains public pages the day it needs them
+(`pnpm gen view About --group public`): no other profile is necessary for
+that. `mixed` only decides that the public site owns "/".
+
+### Changing the profile later
+
+`pnpm adopt` refuses to change it: by then, the files a profile would remove
+or replace contain your work. Do it as a normal change of your code.
+
+**Application → mixed:** the start page becomes public, the dashboard moves.
+
+1. `pnpm gen view Home --group public --path /home`. Then, in
+   `src/globals/paths.ts`, `home: '/home'` becomes `index: '/'`, the old
+   `index` and `welcome` go, and `dashboard` becomes `/app`. In
+   `src/views/public`, `paths.home` becomes `paths.index`.
+2. Delete the Welcome page: `src/views/guest/Welcome`, its two routes in
+   `src/views/guest/index.tsx`, `e2e/production/welcome.spec.ts` and the texts
+   `app.welcome`.
+3. Tests: `DASHBOARD` in `e2e/session.ts` is `/app` now. Signing out leads to
+   sign-in instead of the old start page (`e2e/production/flows.spec.ts`,
+   `src/containers/AppRouter.integration.test.tsx`).
+
+**Mixed → application:** only signed-out visitors see the start page.
+
+1. Move `src/views/public/Home` to `src/views/guest`, and with it its route and
+   `index: '/'` from the public to the guest ones. `dashboard` becomes `/`.
+2. Delete `e2e/production/public-pages.spec.ts`. The tests named above expect
+   the start page after signing out.
+
+**Public → mixed or application:** accounts are a dozen folders that work
+together. Adopt the starter again with the other profile in a new folder and
+move your features, public pages, copy, theme and fonts there; they do not
+depend on the profile. For `mixed`, add `AccountLink` to your header.
+
+Then set `profile` in `starter.manifest.json`, so that tools and updates know,
+and run `pnpm verify`.
+
+## What it removes, and what it refuses
+
+`starter.manifest.json` lists the files, marked regions, package scripts and
+translations of each group. A marked region looks like this; lines after
+`else` replace the removed ones:
 
 ```ts
 // starter:demo-start
@@ -60,123 +83,172 @@ guest: mergeRoutes(GuestRoutes, DEMO_MODE ? createDemoGuestRoutes() : []),
 // starter:demo-end
 ```
 
-Lines between `start` and `end` are removed; lines after `else` are
-uncommented instead. In Markdown a region is delimited by whole-line HTML
-comments (`starter:reference-start` and `starter:reference-end` inside
-`<!-- … -->`, each on its own line between blank lines), so docs describing
-removed code disappear with it. Every marker is validated before anything
-is written, so a broken marker stops the command with nothing changed. It
-works with or without git.
+Only what is **provably still the starter's** goes. `starter.baseline.json`
+holds a fingerprint of every removable file, region and translation, and works
+in archives and copies without git too. If one of them was changed, or a
+folder that should go contains a file nobody knows (untracked and ignored ones
+included), the command names each problem with what to do, and changes nothing.
+Your other edits never matter.
 
-After `--remove-demo`: the only auth provider is `session`, `pnpm start`
-uses the session adapter against the MSW mock backend
-(`src/mocks/session.ts`), and the guest start page is Welcome.
+- **Again is harmless.** Removing a group twice does nothing. If you reuse a
+  name later (`src/features/resources`), it is yours.
+- **In stages.** Keep the reference feature while your first feature follows
+  its patterns; `pnpm adopt --remove-reference` later removes only that.
+- **All or nothing.** The preview and the run use one plan, formatted and
+  checked in advance. If writing fails, everything is put back; if the process
+  is killed, the next run does that first.
 
-`pnpm adopt:check` proves all of this on temporary copies — demo removed,
-reference removed, both, and a `product` scenario that then generates a
-domain feature, its page and navigation, renames the app and adds product
-code on top (`scripts/adoption/product`: a create form, and a browser
-journey through the generated page's navigation, loading, content, empty
-and error states, validation, a failed save and a retry) — and a `design`
-scenario that builds two pages from reference images with
-[`pnpm design`](recipes/compose-from-images.md) — by running each
-adopted project's own `pnpm verify` (lint, types, docs, architecture, unit,
-coverage, build inspection, Storybook, e2e, generators). Run it after
-changing demo or reference code.
+Exit codes: 0 done or nothing to do, 1 refused or failed (nothing changed), 2
+wrong usage. `--json` prints the plan for tools.
 
-## 2. Wire the real backend
+## What the record says
 
-1. **API URL**: set `VITE_API_BASE_URL` in your deployment environment
-   ([configuration](configuration.md)). Production builds fail without it.
-2. **Auth**: keep the cookie-session adapter if your API matches its
-   contract, or add your provider ([recipe](recipes/real-auth-adapter.md)).
-   Cookies, CORS and CSRF: [session lifecycle](session-lifecycle.md).
-3. **Mocks**: keep MSW handlers in sync with the real API while you develop,
-   or set `VITE_ENABLE_MOCKS=false` in `.env.development` to develop against
-   a running backend.
+`starter.manifest.json` → `adoption`: the date, the profile, the removed
+groups, the starter's release and your repository's commit at that moment.
+`starter.commit` is only filled when git can prove it: a repository made with
+"Use this template" has a history of its own, and says `null` instead of
+guessing. Keep the file and `starter.baseline.json`.
 
-## 3. Build your product
+With a record, the repository is **your product**: AGENTS.md's rules switch,
+`pnpm verify` runs the checks of a product, and the starter's own checks are
+gone.
 
-- **Features:** `pnpm gen feature <name>`, then `pnpm gen view <Page>
---group user --feature <name> --nav` ([recipes](recipes/README.md)).
-- **Sign in** (`views/guest/SignIn`): keep the form pattern (`logic.ts` with
-  React Hook Form + Zod, `Field`), change fields/copy for your auth.
-- **Welcome** (`views/guest/Welcome`) and **Dashboard**
-  (`views/user/Dashboard`): replace freely; signed-in pages compose
-  `UserPageLayout` (navigation, sign-out, page `h1`).
-- **Onboarding** (`views/onboarding`): replace the steps with yours, keeping
-  the flow contract ([flows.md](flows.md)). If you need no onboarding, keep
-  the group but return users with `needsOnboarding: false` from your adapter
-  (the onboarding group is then never mounted); delete the step views and
-  their copy when nothing links to them.
-- **Tests that name placeholder copy** (e.g. e2e specs asserting the Welcome
-  heading) change with the screens you replace.
+- **Use your domain** in features, views, copy, tests and fixtures. Shared
+  layers (`src/components`, `src/api`, …) stay neutral.
+- **The architecture stays**: layers, public APIs, data and form patterns,
+  accessibility, every check.
+- **The tools stay**: `pnpm gen`, `pnpm catalog`, `pnpm design`,
+  `pnpm verify` know the profile and offer what it has.
 
-## 4. Make it look and read like your product
+## After adoption
 
-- `VITE_APP_NAME` in every `.env.*` file (title, header, Welcome heading).
-- Theme tokens in `src/styles/themes` (colors, typography, spacing, radii,
-  focus, feedback). Components use tokens only.
-- Fonts in `src/assets/fonts` + `src/styles/fonts.ts`.
-- Locales in `src/i18n/locales` (keep every locale in sync;
-  `pnpm i18n:check`).
-- `package.json` `name`, README and LICENSE are yours to change.
-- Capacitor is optional ([mobile-capacitor.md](mobile-capacitor.md)); remove
-  `@capacitor/core` and `capacitor.config.ts` if you do not need it.
+### 1. Connect the backend
 
-## 5. Deploy
+- `VITE_API_BASE_URL` in your deployment's environment
+  ([configuration](configuration.md)).
 
-`pnpm build` with your environment, then `pnpm check:build` (budgets, no
-demo/mock code). Static hosting works anywhere thanks to hash routing; for a
-sub-path set `BASE_PATH=/sub/`. Add a deployment workflow for your host —
-the removed GitHub Pages workflow only published the starter's demo.
+<!-- starter:session-start -->
 
-## 6. Own the performance budgets
+- Keep the cookie-session adapter if your API fulfils its contract, or write
+  your own ([recipe](recipes/real-auth-adapter.md)). Cookies, CORS and CSRF:
+  [session lifecycle](session-lifecycle.md).
 
-From adoption on, the size budgets in `scripts/check-build.mjs` are your
-product's: `BUDGETS.production` (gzip kB of the initial JS, all JS, CSS and
-the largest lazy chunk) and `LAZY_MODULES.production` (modules that must
-stay out of the initial bundle). `pnpm check:build`, `pnpm verify` and CI
-enforce them on every change. The starter set them just above its own
-measured build, so there is little headroom: expect the first product code
-that reaches the initial bundle to need a decision. (`BUDGETS.demo` only
-applies to the starter's demo builds.)
+<!-- starter:session-end -->
 
-To change them deliberately:
+- Until the API exists, the mocks in `src/mocks` and your features answer.
+  `VITE_ENABLE_MOCKS=false` in `.env.development` uses a running backend.
 
-1. **Measure.** `pnpm build && pnpm check:build` prints each measured size
-   next to its budget; `reports/build/dist.json` lists the source modules
-   of every chunk, so you can see what entered the initial bundle.
-2. **Keep weight off the initial bundle first.** Pages are lazy routes by
-   default (`pnpm gen view`); load heavy, rarely used code with `import()`.
-   Add the pages and modules that must stay lazy to
-   `LAZY_MODULES.production` (the view generator prints this step); the
-   check fails when one is imported statically. The `product` adoption
-   scenario does this for its generated page.
-3. **Raise a budget only in the change that adds the weight**, with the
-   measured sizes before and after and the cause in the commit or pull
-   request, and a comment next to the number (for example "auth SDK,
-   needed at startup: +12 kB"). Set it a little above the new measurement,
-   not to a round number far above it.
-4. **Never raise one to turn an unexplained failure green:** find what grew
-   first. Lower a budget when you remove weight, so it keeps catching
-   regressions.
+A `public` product has no API at first and builds without an address. As soon
+as a page uses the API client, the build asks for `VITE_API_BASE_URL`.
 
-## Checklist
+### 2. Build
 
-- [ ] `pnpm adopt --remove-demo` (and later `--remove-reference`)
-- [ ] `VITE_API_BASE_URL`, auth provider and session contract confirmed
-      (cookies, CORS, CSRF)
-- [ ] Placeholder screens replaced, copy translated
-- [ ] Theme, fonts, app name updated; README describes your product
-- [ ] Budgets in `scripts/check-build.mjs` measured and set for your product
+Start from the task: `pnpm catalog --task "…"`, then the
+[recipes](recipes/README.md).
+
+<!-- starter:session-start -->
+
+Replace the placeholder screens: `src/views/guest/SignIn` (keep the form
+pattern), `src/views/user/Dashboard`, and the steps in `src/views/onboarding`
+([flows](flows.md)). No onboarding? Return `needsOnboarding: false` from your
+adapter; the group is then never shown and can go.
+
+<!-- starter:session-end -->
+
+### 3. Make it look and read like yours
+
+- **Brand:** `src/styles/themes/brand.ts` (colors, type, shapes) and
+  `src/styles/fonts.ts`. A page without a design:
+  [design from a brief](recipes/design-from-brief.md).
+- **Name:** `VITE_APP_NAME` in every `.env.*` file. Title, description and
+  `og:` tags in `index.html`.
+- **Languages:** `src/i18n/languages.ts` lists those people can choose;
+  adding or removing one is its entry and its texts
+  ([languages](../src/i18n/README.md#languages)). `pnpm i18n:release` lists
+  texts nobody translated yet.
+- `package.json` (name), README and LICENSE.
+- Not a phone app? Remove `@capacitor/core` and `capacitor.config.ts`
+  ([mobile](mobile-capacitor.md)).
+
+### 4. Own the performance budgets
+
+`performance-budgets.json` is yours from now on: kB as downloaded for the
+JavaScript of every visit, the most one page adds, CSS and preloaded fonts. The
+`public` profile starts with a lower limit for the first visit, because it
+loads neither sessions nor the API client.
+`pnpm build && pnpm check:build` prints what you use of it. The limits, and how
+to move one deliberately:
+[guardrails](guardrails.md#evolving-limits-deliberately).
+
+### 5. Deploy
+
+`pnpm build && pnpm check:build`, then serve `dist/` from any static host; for
+a folder of a domain set `BASE_PATH=/folder/`. What search engines and link
+previews see:
+[routing](routing.md#search-engines-and-link-previews).
+
+### Checklist
+
+- [ ] Profile chosen; demo removed
+- [ ] API address, sign-in and session contract confirmed (if there are any)
+- [ ] Placeholder screens and texts replaced; `pnpm i18n:release` is clean
+- [ ] Brand, fonts, name, `index.html`, README
+- [ ] Budgets measured for your product
 - [ ] `pnpm verify` passes
-- [ ] `starter.manifest.json` kept for provenance
+
+## Taking updates from the starter
+
+Updates come through git, so nothing of yours is overwritten: where both sides
+changed the same lines, you decide. What changed and what it means for a
+product: [migration notes](migration-notes.md).
+
+### One fix
+
+```bash
+git remote add starter https://github.com/tpellegrin/ai-ready-react-starter   # once
+git fetch starter
+git log --oneline starter/main -- src/api            # find the fix
+git switch -c take-fix
+git cherry-pick -x <commit>                          # -x records where it came from
+pnpm adopt --after-update                            # take out what you do not have
+pnpm install && pnpm verify
+```
+
+When `cherry-pick` stops, `git status` lists the files:
+
+| Conflict in                                                          | What to do                                                                                                                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Code or texts of something you removed (the demo, …)                 | Either side. `pnpm adopt --after-update` removes what is provably the starter's, and leaves a name alone that you use yourself                         |
+| `starter.baseline.json`                                              | The incoming side                                                                                                                                      |
+| A file your profile has a version of its own for (`public`, `mixed`) | Keep yours (`git checkout --ours <file>`) and apply the profile's change: `git show <commit> -- scripts/profiles/public/files \| git apply --3way -p5` |
+| Your own code                                                        | Decide, as in every merge                                                                                                                              |
+
+Then `git add`, `git cherry-pick --continue`.
+
+### A whole release
+
+Adopt the new release like you adopted the old one, and take the difference:
+
+```bash
+git fetch starter
+git worktree add --detach ../starter-next starter/main
+cd ../starter-next && pnpm install
+pnpm adopt --profile application --remove-demo       # your profile, your options
+git add -A && git commit --no-verify -m "chore: adopted"
+cd - && git switch -c take-release
+
+adopted=$(git log -S'"adoption": {' --format=%H -- starter.manifest.json | tail -1)
+next=$(git -C ../starter-next rev-parse 'HEAD^{tree}')
+git cherry-pick "$(git commit-tree "$next" -p "$adopted" -m 'feat: take the starter release')"
+git worktree remove ../starter-next
+```
+
+`adopted` is the commit in which you adopted the starter. If it contains other
+work too, that work shows up as a conflict: keep it. In
+`starter.manifest.json`, put your own `adoption` record back. Then
+`pnpm adopt --after-update`, `pnpm install` and `pnpm verify`.
 
 ## For AI agents
 
-Read `AGENTS.md`. Never delete demo or reference code by hand: use
-`pnpm adopt` so markers, scripts, copy, docs and tests stay consistent. In
-the starter, when you add code that should disappear with a group, list its
-files in `starter.manifest.json` or wrap its references in markers, then run
-`pnpm adopt:check`.
+Read `AGENTS.md`. Never delete demo or reference code by hand: `pnpm adopt`
+keeps markers, scripts, copy, docs and tests consistent.

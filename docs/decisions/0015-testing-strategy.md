@@ -45,3 +45,17 @@ on journeys and deployment properties.
 - Generic accessibility and reduced-motion e2e checks live with the
   production target, so they survive adoption.
 - Tooling (scripts) has its own Vitest project with fixture tests.
+
+## Amendment (2026-12): one file at a time in each browser
+
+By default Vitest opens a session per core for Chromium and again for WebKit.
+All of them load the stories from one dev server, so they mostly wait for it:
+72 s on 8 cores instead of 46 s with one session each (54 files). Stories ran
+into their time limit, and now and then WebKit never opened a page and the run
+hung. Measure again before you raise `maxWorkers` in `vitest.config.ts`.
+
+## Amendment (2026-12): wait for the event, not for a time
+
+A test waits for what should happen (`findBy…`, `waitFor`), or holds the answer
+back and gives it itself. A fixed wait is right only before "nothing
+happened": there, a slow machine cannot turn a pass into a failure.

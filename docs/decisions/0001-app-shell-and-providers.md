@@ -33,3 +33,13 @@ To add a new global provider, wrap the existing tree in `src/containers/App.tsx`
   ProgressBar → AppRouter.
 - Startup failures (invalid configuration, adapter creation) render a plain
   error message instead of a blank page.
+
+## Amendment (2026-12): what a product does not have stays out
+
+- `App` is split: `AppProviders` (theme, words, focus) is the same in every
+  product; `App` adds what the product has. With accounts that is the query
+  client, the session and its router; without them, only the routes
+  ([0019](0019-product-profiles.md)). `src/containers/composition/createApp`
+  decides which, once, instead of conditions spread over the code.
+- The toast region loads with the first message. Why: its library was 12.6 kB
+  of every first visit, for something most visits never show.

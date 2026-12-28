@@ -24,9 +24,9 @@ folder is an error: register new folders deliberately (here, in
 | `ui`         | `src/components/<Component>` (one element per component)                                    | Domain-neutral building blocks (receive data through props)  |
 | `hooks`      | `src/hooks/*`                                                                               | Shared hooks; `useFlipLayout`, `useMediaQuery` are "neutral" |
 | `data`       | `src/api`                                                                                   | HTTP client, errors, query client                            |
-| `auth`       | `src/auth`                                                                                  | Auth contract, provider, adapters                            |
+| `auth`       | src/auth (products with accounts)                                                           | Auth contract, provider, adapters                            |
 | `forms`      | `src/forms`                                                                                 | Form error messages and server-error mapping                 |
-| `navigation` | `src/globals`, `src/flows`, `src/guards`                                                    | Paths, navigation context, flow contract, route guards       |
+| `navigation` | `src/globals`, `src/flows`, src/guards (with accounts)                                      | Paths, navigation context, flow contract, route guards       |
 | `feature`    | `src/features/<name>`                                                                       | Product capabilities (one folder each)                       |
 | `shell`      | `src/containers/Layouts/…`, `src/containers/RouteTransitions/…` (one element per component) | Page layouts and route transitions                           |
 | `view`       | `src/views`                                                                                 | Route-level screens that compose everything                  |
@@ -66,7 +66,8 @@ Overrides on top of the matrix:
   `@tanstack/react-query` or `msw`, and no production code outside
   `src/api/http` calls `fetch`, `XMLHttpRequest`, `WebSocket`,
   `EventSource` or `navigator.sendBeacon` (`no-restricted-globals` /
-  `-properties` in `eslint.config.js`).
+  `-properties` in `eslint.config.js`). The one exception asks for the app's
+  own files, not for data (`src/utils/appFiles`).
 - **Browser storage** (`localStorage`, `sessionStorage`, `indexedDB`,
   `document.cookie`) is allowed only in auth adapters, the i18n provider
   (language preference), mocks and tests. Extend the allow-list in

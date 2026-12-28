@@ -8,7 +8,6 @@ This document is the authoritative reference for the flow architecture. It cover
 > - [`docs/animation-system.md`](./animation-system.md) — transition animation details
 > - [`docs/recipes/README.md`](./recipes/README.md) — task recipes and generators
 > - [`src/flows/README.md`](../src/flows/README.md) — flows folder reference
-> - [`src/views/onboarding/README.md`](../src/views/onboarding/README.md) — canonical demo
 
 ---
 
@@ -60,7 +59,7 @@ All flow routes use the `/flow/` URL prefix:
 /flow/onboarding/complete
 ```
 
-The `AppRouter` (`src/containers/AppRouter.tsx`) automatically routes any path starting with `/flow/` through `CenterTransitionShell` instead of `AnimatedOutlet`. This enables LTR/RTL slide transitions between steps.
+`src/containers/routing/buildRouteObjects.tsx` puts every route whose path starts with `/flow/` inside `CenterTransitionShell`, which slides the center between steps instead of fading the whole page.
 
 ### Path registry
 
@@ -224,9 +223,11 @@ Always use `props.theme` values for colors, spacing, and typography. Never hardc
 
 ---
 
-## Canonical demo: Onboarding flow
+<!-- starter:session-start -->
 
-The onboarding flow (`src/views/onboarding/`) is the canonical reference implementation. It demonstrates:
+## A complete example: onboarding
+
+The onboarding flow (`src/views/onboarding/`, [README](../src/views/onboarding/README.md)) shows:
 
 - Three ordered steps: Welcome → Preferences → Complete
 - `FlowLayout` with header, progress bar, back/next navigation
@@ -247,6 +248,8 @@ The onboarding flow (`src/views/onboarding/`) is the canonical reference impleme
 To trigger the onboarding flow in development, sign in with an email you have not used before (the demo adapter and the mock session backend mark first sign-ins as `needsOnboarding: true`).
 
 ---
+
+<!-- starter:session-end -->
 
 ## Folder structure
 
@@ -270,7 +273,7 @@ src/
         CenterTransitionShell.tsx  ← persistent shell for /flow/ routes
 
   views/
-    onboarding/         ← canonical flow demo (Welcome, Preferences, Complete)
+    <group>/<Flow>/<Step>  ← the steps, one folder each
 ```
 
 ---
@@ -281,21 +284,21 @@ src/
 
 Review the "When to use a flow" section above. If the experience is a single page, a modal, or does not have back/next semantics, a flow is probably overkill.
 
-### The fast path: generate it
+### 2. Generate it
 
 ```sh
-pnpm gen flow account-setup --group user --steps intro,details,review --dry-run
-pnpm gen flow account-setup --group user --steps intro,details,review
+pnpm gen flow account-setup --group public --steps intro,details,review --dry-run
+pnpm gen flow account-setup --group public --steps intro,details,review
 ```
 
-This adds `paths.flow['account-setup']` (key order = step order), one step
-view per step (`FlowLayout`, `useFlowNav`, progress, back on every step but
-the first), their routes in `src/views/<group>/index.tsx`, the copy in every
-locale and a test that moves forward and back. The last step navigates home;
-replace that with the flow's real completion (a mutation, then navigation).
-Steps 2–7 below describe the same by hand.
+This adds `paths.flow['account-setup']` (the order of the keys is the order of
+the steps), one view per step (`FlowLayout`, `useFlowNav`, progress, back on
+every step but the first), their routes, the texts in every language and a test
+that moves forward and back through the real router. `--group` says who can open
+it ([routing](routing.md)). The last step leads home; replace that with the
+flow's real completion.
 
-### The contract is checked before runtime
+The contract is checked before runtime:
 
 `validateFlowContract` (`src/flows/contract.ts`) runs in `pnpm test:run`
 against the real `paths.flow` and route table: flow ids are kebab-case and
@@ -305,48 +308,9 @@ explicit `__order` lists every step once, every step is routed and every
 behavior — navigation, completion, guards, focus and transitions still need
 the flow's own tests.
 
-### 2. Add step paths to `paths.ts`
+### 3. Fill in the steps
 
-Add your flow under `flowPaths` in `src/globals/paths.ts`. Step key order determines navigation order.
-
-**Critical**: The key in `flowPaths` MUST match the flow segment in the URL.
-
-```ts
-export const flowPaths = {
-  onboarding: { ... },          // existing
-  'preferences-flow': {         // use a key that matches the URL segment
-    theme:    '/flow/preferences-flow/theme',
-    language: '/flow/preferences-flow/language',
-    done:     '/flow/preferences-flow/done',
-  },
-} as const;
-```
-
-Also add a shorthand under `paths` if convenient:
-
-```ts
-export const paths = {
-  ...guestPaths,
-  flow: flowPaths,
-  onboarding: flowPaths.onboarding,
-  preferences: flowPaths.preferences, // ← add shorthand
-  ...userPaths,
-} as const;
-```
-
-### 3. Create screen components
-
-Create a folder under `src/views/<routerType>/<FlowName>/`:
-
-```
-src/views/user/Preferences/
-  ThemeStep.tsx
-  LanguageStep.tsx
-  DoneStep.tsx
-  index.tsx        ← route exports
-```
-
-Each screen composes `FlowLayout`:
+Each step composes `FlowLayout`:
 
 ```tsx
 import { FlowLayout } from 'containers/Layouts/FlowLayout';
@@ -391,38 +355,21 @@ export function ThemeStep() {
 }
 ```
 
-### 4. Register routes
+- **Inputs of several steps** belong to one owner: a context in the flow's
+  folder, or a draft on the server when people may come back later. A step
+  that depends on an earlier one sends people back when that is missing.
+- **The last step leaves the flow**: `navigate(…, { replace: true })` to the
+  page that shows the result, or a change of the session. It never leaves
+  people on a finished form that Back could send again.
+- **A step that saves** disables its button while it does, and shows a failure
+  in place.
 
-Add routes to the appropriate router type in `src/views/<routerType>/index.tsx`:
+### 4. Test
 
-```ts
-export const UserRoutes: RouteType[] = [
-  { path: paths.dashboard, Component: Dashboard },
-  { path: paths.preferences.theme, Component: ThemeStep },
-  { path: paths.preferences.language, Component: LanguageStep },
-  { path: paths.preferences.done, Component: DoneStep },
-];
-```
+The generated test drives the real router with `settleTransitions`. Add what
+is yours: the rules between steps, the failed save, the way out.
 
-Because these paths start with `/flow/`, AppRouter automatically wraps them in `CenterTransitionShell`.
-
-### 5. Add i18n keys
-
-Add keys to all locale files (`src/i18n/locales/*.json`) and run `pnpm i18n:check`.
-
-### 6. Add tests
-
-Write tests for:
-
-- Screen renders the expected heading and buttons
-- Next button navigates to the next step
-- Back button navigates to the previous step
-- Completion step exits the flow correctly
-
-Use the generated flow test (it drives the real router with
-`settleTransitions`) or `src/views/onboarding/__tests__/`.
-
-### 7. Validate
+### 5. Validate
 
 ```sh
 pnpm validate

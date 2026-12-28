@@ -23,6 +23,8 @@ it.
 | [0015](0015-testing-strategy.md)                   | Test layers and browsers                                        |
 | [0016](0016-starter-adoption.md)                   | Adoption, provenance, generators                                |
 | [0017](0017-image-guided-composition.md)           | Pages from images: plans, checks, captures, baselines           |
+| [0018](0018-task-discovery.md)                     | Finding a solution from a task: a curated list over the source  |
+| [0019](0019-product-profiles.md)                   | Product profiles; pages that need no session                    |
 
 ## Changing the architecture
 

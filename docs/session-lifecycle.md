@@ -16,15 +16,20 @@ adapter contract (`docs/recipes/real-auth-adapter.md`).
 | `SessionMonitor` (`src/containers/session`)  | Turning an API 401 into a session check                                                                                    |
 | HTTP client (`src/api`)                      | Timeouts, credentials, the CSRF header; it knows nothing about React or the session state                                  |
 | `AppRouter`                                  | Which route group renders; destinations across sign-in and onboarding (`docs/routing.md`)                                  |
+| `App` (`src/containers/App.tsx`)             | Emptying the query cache when the identity changes                                                                         |
 
 Client-side checks only drive the UI. Hiding a route is never authorization.
+
+Public pages never wait for any of this. They are shown while the session is
+checked and when the check fails; the header then offers the way into the app
+without claiming to know who is there.
 
 ## Failure policy
 
 | Situation                                                   | What the user sees                                                                                         | Session                                                                                                                  |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Startup check pending                                       | Loading (`AppLoading`)                                                                                     | Unknown: nothing is routed                                                                                               |
-| Startup check fails (offline, 5xx, timeout)                 | "We couldn't check your session" with the reason and **Try again** (`SessionUnavailable`)                  | Unknown: nothing is routed until it succeeds                                                                             |
+| Startup check pending                                       | Loading (`AppLoading`)                                                                                     | Unknown: only [public pages](routing.md#public-pages) are shown                                                          |
+| Startup check fails (offline, 5xx, timeout)                 | "We couldn't check your session" with the reason and **Try again** (`SessionUnavailable`)                  | Unknown: only public pages are shown until it succeeds                                                                   |
 | A request hangs                                             | After 15 s (`API_TIMEOUT_MS`) the request fails with a timeout message and the region offers **Try again** | Unchanged                                                                                                                |
 | An adapter call never settles                               | It fails after 30 s (`DEFAULT_OPERATION_TIMEOUT_MS`) with `AuthError('timeout')`; the queue moves on       | Unchanged (a hung startup check becomes the startup failure above)                                                       |
 | Sign-in: wrong credentials                                  | "Invalid email or password" in the form                                                                    | Signed out                                                                                                               |
