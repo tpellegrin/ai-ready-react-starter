@@ -10,7 +10,8 @@ import { createViteConfig } from './vite.config';
 
 /**
  * Test projects (run one with `vitest --project <name>`):
- * - unit: jsdom component/integration tests in src/ (`pnpm test:run`).
+ * - unit: jsdom component/integration tests in src/, and the examples that
+ *   `pnpm catalog --task` hands out (`pnpm test:run`).
  * - storybook: every story rendered in real Chromium and WebKit, with its
  *   play function and an axe check that fails on violations
  *   (`pnpm test:storybook`).
@@ -46,7 +47,12 @@ export default defineConfig((env) =>
             environment: './src/test/vitest-environment.ts',
             globals: true,
             setupFiles: ['./src/test/setup.ts'],
-            include: ['src/**/*.test.{ts,tsx}'],
+            // Room for more than one wait (see asyncUtilTimeout in setup.ts).
+            testTimeout: 20_000,
+            include: [
+              'src/**/*.test.{ts,tsx}',
+              'scripts/catalog/examples/*.test.tsx',
+            ],
           },
         },
         {
@@ -66,6 +72,7 @@ export default defineConfig((env) =>
               '@radix-ui/react-dialog',
               '@radix-ui/react-toast',
               '@tanstack/react-query',
+              'downshift',
               'msw/browser',
               'react-dom/client',
               'react-hook-form',
@@ -78,6 +85,11 @@ export default defineConfig((env) =>
           server: { fs: { allow: servedRoots } },
           test: {
             name: 'storybook',
+            // One file at a time in each browser. By default both get a
+            // session per core, and all of them wait for the same dev server:
+            // on 8 cores that took 72 s instead of 46 s, stories ran into
+            // their time limit, and now and then WebKit never opened a page.
+            maxWorkers: 1,
             browser: {
               enabled: true,
               headless: true,
@@ -115,12 +127,14 @@ export default defineConfig((env) =>
             functions: 92,
             lines: 97,
           },
+          // starter:session-start
           'src/auth/**': {
             statements: 94,
             branches: 67,
             functions: 98,
             lines: 95,
           },
+          // starter:session-end
           'src/config/**': {
             statements: 96,
             branches: 94,

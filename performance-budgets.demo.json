@@ -1,0 +1,7 @@
+{
+  "$comment": "The same for the starter's demo builds, which bring the mock server along.",
+  "initialJs": 175,
+  "onDemandJs": 95,
+  "css": 2,
+  "preloadedFonts": 60
+}

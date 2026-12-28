@@ -5,10 +5,15 @@
  *
  *   node scripts/check-build.mjs [--dir dist] [--profile production|demo] [--base /sub/]
  *
- * - Budgets: gzip size of the initial JS (entry + static imports), all JS,
- *   CSS, and the largest lazy chunk.
- * - Code splitting: routes that must stay lazy are dynamic chunks that the
- *   entry never imports statically.
+ * - Budgets (performance-budgets.json), as downloaded: what every visit
+ *   needs (JS, CSS, preloaded fonts), and the most that one page or other
+ *   `import()` adds to it, shared chunks included. All JS together is only
+ *   printed: it grows with every page, and nobody downloads all of it.
+ * - Fonts are WOFF2.
+ * - Code splitting: every page its route table loads with `lazy:` is a
+ *   separate chunk that the entry never imports statically.
+ * - A public product (starter.manifest.json): its first download holds no
+ *   session or data machinery, which its visitors would never use.
  * - Production profile: no demo, mock, MSW, test or story code, no
  *   mockServiceWorker.js and no source maps in the output.
  * - Any profile: nothing from design/ (reference images, plans) or
@@ -20,49 +25,45 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 
-/**
- * Gzip budgets in kB. Set a little above the measured size (see
- * docs/guardrails.md). Raise one only in the change that explains why.
- * After adoption these are the product's own budgets: measure and change
- * them as docs/adoption.md ("Own the performance budgets") describes.
- */
-const BUDGETS = {
-  production: {
-    initialJsKb: 185,
-    totalJsKb: 225,
-    cssKb: 2,
-    largestLazyChunkKb: 25,
-  },
-  // Demo builds add the in-browser mock API (MSW + handlers), loaded lazily.
-  demo: {
-    initialJsKb: 185,
-    totalJsKb: 315,
-    cssKb: 2,
-    largestLazyChunkKb: 95,
-  },
-};
+import { z } from 'zod';
 
-/** Modules that must stay out of the initial bundle (loaded with import()). */
+import { readOptions } from './lib/options.mjs';
+import { readLazyRoutes } from './lib/routes.mjs';
+
+/** The demo's file is the starter's; a product has the first one only. */
+const BUDGETS_FILES = {
+  production: 'performance-budgets.json',
+  demo: 'performance-budgets.demo.json',
+};
+const budgetSchema = z.strictObject({
+  $comment: z.string().optional(),
+  initialJs: z.number().positive(),
+  onDemandJs: z.number().positive(),
+  css: z.number().positive(),
+  preloadedFonts: z.number().positive(),
+});
+
+/** Languages load when they are chosen (src/i18n/languages.ts). */
+const LOCALES_DIR = 'src/i18n/locales';
+/** Part of the first load; never in a build. */
+const NOT_LAZY_LOCALES = ['en-US.json', 'pseudo.json'];
+
+/**
+ * What must stay out of the initial bundle, beside the languages. Pages are
+ * not listed: the route tables (src/views/<group>/index.tsx) say which ones
+ * are `lazy:`, and an accidental static import of one fails below. Other
+ * lazy modules go here.
+ */
 const LAZY_MODULES = {
-  production: [
-    'src/views/guest/SignIn/index.tsx',
-    // starter:reference-start
-    'src/views/user/Resources/index.tsx',
-    // starter:reference-end
-  ],
-  demo: [
-    'src/views/guest/SignIn/index.tsx',
-    'src/mocks/browser.ts',
-    // starter:reference-start
-    'src/views/user/Resources/index.tsx',
-    // starter:reference-end
-    // starter:demo-start
-    'src/demo/DemoHub/index.tsx',
-    // starter:demo-end
-  ],
+  production: [],
+  demo: ['src/mocks/browser.ts'],
+};
+/** Route tables outside src/views, by the profile that uses them. */
+const EXTRA_ROUTE_TABLES = {
+  production: [],
+  demo: ['src/demo/routes.tsx'],
 };
 
 /** Source that must never reach a real (non-demo) build. */
@@ -75,7 +76,18 @@ const PRODUCTION_FORBIDDEN_MODULES = [
     reason: 'MSW',
   },
   { pattern: /react-query-devtools/, reason: 'React Query devtools' },
+  {
+    pattern: /^src\/i18n\/locales\/pseudo\.json$/,
+    reason: 'the pseudo-locale of tests and Storybook',
+  },
 ];
+
+/**
+ * A website starts without these: they are for accounts and for data from a
+ * server (docs/adoption.md#profiles).
+ */
+const NOT_IN_A_PUBLIC_START =
+  /^src\/(?:auth|guards|api|containers\/session)\/|node_modules\/@tanstack\//;
 
 /** Never in any build. */
 const ALWAYS_FORBIDDEN_MODULES = [
@@ -88,7 +100,7 @@ const ALWAYS_FORBIDDEN_MODULES = [
   },
 ];
 
-const { values } = parseArgs({
+const { values } = readOptions('check-build', {
   options: {
     dir: { type: 'string', default: 'dist' },
     profile: { type: 'string', default: 'production' },
@@ -152,6 +164,19 @@ const chunksByFile = new Map(
   report.chunks.map((chunk) => [chunk.fileName, chunk]),
 );
 
+const budgetsName = BUDGETS_FILES[profile];
+const budgetsFile = join(root, budgetsName);
+const budgets = budgetSchema.safeParse(
+  existsSync(budgetsFile) ? readJson(budgetsFile) : undefined,
+);
+if (!budgets.success) {
+  console.error(
+    `[check-build] ${budgetsName} is missing or not valid:\n${z.prettifyError(budgets.error)}`,
+  );
+  process.exit(2);
+}
+const budget = budgets.data;
+
 /** @param {string} file */
 const gzipKb = (file) =>
   gzipSync(readFileSync(join(outDir, file)), { level: 9 }).length / 1024;
@@ -163,61 +188,140 @@ const listFiles = (directory) =>
   });
 const files = listFiles(outDir);
 
-// --- Initial graph: entry chunks and everything they import statically ---
+const html = readFileSync(join(outDir, 'index.html'), 'utf8');
+
+// --- What is loaded together: chunks and everything they import statically ---
+/** @param {string} fileName @param {Set<string>} [found] */
+const loadedWith = (fileName, found = new Set()) => {
+  if (found.has(fileName)) return found;
+  found.add(fileName);
+  for (const imported of chunksByFile.get(fileName)?.imports ?? [])
+    loadedWith(imported, found);
+  return found;
+};
 /** @type {Set<string>} */
 const initial = new Set();
-/** @param {string} fileName */
-const visit = (fileName) => {
-  if (initial.has(fileName)) return;
-  initial.add(fileName);
-  for (const imported of chunksByFile.get(fileName)?.imports ?? [])
-    visit(imported);
-};
-for (const chunk of report.chunks) if (chunk.isEntry) visit(chunk.fileName);
+for (const chunk of report.chunks)
+  if (chunk.isEntry) loadedWith(chunk.fileName, initial);
 
 // --- Budgets ---
 const jsFiles = files.filter(
   (file) => file.endsWith('.js') && file !== 'mockServiceWorker.js',
 );
 const cssFiles = files.filter((file) => file.endsWith('.css'));
-/** @param {string[]} list */
-const sum = (list) => list.reduce((total, file) => total + gzipKb(file), 0);
-const initialJs = sum([...initial]);
-const totalJs = sum(jsFiles);
-const css = sum(cssFiles);
+/** @param {Iterable<string>} list */
+const sum = (list) =>
+  [...list].reduce((total, file) => total + gzipKb(file), 0);
 const lazyChunks = jsFiles.filter((file) => !initial.has(file));
-const largestLazy = lazyChunks
-  .map((file) => ({ file, kb: gzipKb(file) }))
-  .sort((a, b) => b.kb - a.kb)[0] ?? { file: '-', kb: 0 };
+/** Everything an `import()` loads, by the module it names. */
+const onDemand = report.chunks
+  .filter(({ fileName }) =>
+    report.chunks.some((chunk) => chunk.dynamicImports.includes(fileName)),
+  )
+  .map(({ fileName, facadeModule }) => ({
+    module: facadeModule ?? fileName,
+    kb: sum([...loadedWith(fileName)].filter((file) => !initial.has(file))),
+  }))
+  .sort((a, b) => b.kb - a.kb);
+const [heaviest = { module: 'none', kb: 0 }] = onDemand;
+// Fonts are compressed files already.
+const preloadedFonts = [...html.matchAll(/<link\s[^>]*>/g)]
+  .map(([tag]) => tag)
+  .filter((tag) => /rel="preload"/.test(tag) && /as="font"/.test(tag))
+  .map((tag) => /href="([^"]+)"/.exec(tag)?.[1]?.split('/').pop() ?? '')
+  .map((name) => files.find((file) => file.split(/[\\/]/).pop() === name))
+  .filter((file) => file !== undefined);
 
-const budget = BUDGETS[profile];
 /** @type {Array<[string, number, number]>} */
 const budgetRows = [
-  ['initial JS', initialJs, budget.initialJsKb],
-  ['total JS', totalJs, budget.totalJsKb],
-  ['CSS', css, budget.cssKb],
+  ['JS of every visit', sum(initial), budget.initialJs],
+  [`JS one page adds (${heaviest.module})`, heaviest.kb, budget.onDemandJs],
+  ['CSS', sum(cssFiles), budget.css],
   [
-    `largest lazy chunk (${largestLazy.file})`,
-    largestLazy.kb,
-    budget.largestLazyChunkKb,
+    'preloaded fonts',
+    preloadedFonts.reduce(
+      (total, file) => total + statSync(join(outDir, file)).size / 1024,
+      0,
+    ),
+    budget.preloadedFonts,
   ],
 ];
 for (const [label, actual, limit] of budgetRows) {
   if (actual > limit) {
     fail(
-      `Budget exceeded: ${label} is ${actual.toFixed(1)} kB gzip (budget ${limit} kB).`,
+      `Budget exceeded: ${label}: ${actual.toFixed(1)} kB, allowed ${limit} kB (${budgetsName}).`,
     );
   }
 }
 
+for (const file of files.filter((name) =>
+  /\.(?:ttf|otf|woff|eot)$/.test(name),
+)) {
+  fail(
+    `${file} is a font in a format several times larger than needed: convert it to WOFF2 (src/styles/fonts.ts).`,
+  );
+}
+
 // --- Code splitting ---
-for (const module of LAZY_MODULES[profile]) {
+const viewsDir = join(root, 'src/views');
+const routeTables = [
+  ...(existsSync(viewsDir) ? readdirSync(viewsDir).sort() : []).map(
+    (group) => `src/views/${group}/index.tsx`,
+  ),
+  ...EXTRA_ROUTE_TABLES[profile],
+].filter((file) => existsSync(join(root, file)));
+const localesDir = join(root, LOCALES_DIR);
+/** @type {string[]} */
+const lazyModules = [
+  ...(existsSync(localesDir) ? readdirSync(localesDir).sort() : [])
+    .filter((file) => !NOT_LAZY_LOCALES.includes(file))
+    .map((file) => `${LOCALES_DIR}/${file}`),
+  ...LAZY_MODULES[profile],
+];
+for (const table of routeTables) {
+  for (const page of readLazyRoutes(
+    readFileSync(join(root, table), 'utf8'),
+    table,
+  )) {
+    const module = ['/index.tsx', '.tsx', '/index.ts', '.ts']
+      .map((suffix) => `${page}${suffix}`)
+      .find((file) => existsSync(join(root, file)));
+    if (module) lazyModules.push(module);
+    else fail(`${table} loads ${page} lazily, but there is no such module.`);
+  }
+}
+for (const module of new Set(lazyModules)) {
   const owner = report.chunks.find((chunk) => module in chunk.modules);
   if (!owner) {
     fail(`Expected lazy module ${module} is missing from the build.`);
   } else if (initial.has(owner.fileName)) {
     fail(
-      `${module} is in the initial bundle (${owner.fileName}); it must be loaded with import().`,
+      `${module} is in the initial bundle (${owner.fileName}) although it is loaded with import(): something also imports it statically (often a barrel file or a shared constant next to the page). Import it only where it is used, or make its route eager on purpose.`,
+    );
+  }
+}
+
+const manifestFile = join(root, 'starter.manifest.json');
+const manifest = /** @type {{ adoption?: { profile?: string } | null }} */ (
+  existsSync(manifestFile) ? readJson(manifestFile) : {}
+);
+if (profile === 'production' && manifest.adoption?.profile === 'public') {
+  const early = report.chunks
+    .filter(({ fileName }) => initial.has(fileName))
+    .flatMap(({ modules }) => Object.keys(modules))
+    .filter((module) => NOT_IN_A_PUBLIC_START.test(module));
+  if (early.length) {
+    // A package is one thing to the reader, however many files it has.
+    const names = [
+      ...new Set(
+        early.map(
+          (module) =>
+            /node_modules\/(@tanstack\/[^/]+)/.exec(module)?.[1] ?? module,
+        ),
+      ),
+    ].sort();
+    fail(
+      `Every visitor of this website downloads code for data or accounts: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}. Load the page that needs it on demand ("lazy:" in src/views/public/index.tsx), also when it is the start page.`,
     );
   }
 }
@@ -258,7 +362,6 @@ const expectedBase = values.base ?? report.base;
 if (report.base !== expectedBase) {
   fail(`Built with base "${report.base}", expected "${expectedBase}".`);
 }
-const html = readFileSync(join(outDir, 'index.html'), 'utf8');
 const assetUrls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
   .map((match) => match[1] ?? '')
   .filter((url) => url.includes('/assets/'));
@@ -277,10 +380,12 @@ console.log(
 );
 for (const [label, actual, limit] of budgetRows) {
   console.log(
-    `  ${label.padEnd(48)} ${actual.toFixed(1).padStart(7)} kB gzip  (budget ${limit} kB)`,
+    `  ${label.padEnd(56)} ${actual.toFixed(1).padStart(6)} kB  (budget ${limit} kB)`,
   );
 }
-console.log(`  chunks: ${initial.size} initial, ${lazyChunks.length} lazy`);
+console.log(
+  `  all JS ${sum(jsFiles).toFixed(1)} kB in ${initial.size} initial and ${lazyChunks.length} lazy chunks; ${new Set(lazyModules).size} modules checked to load on demand`,
+);
 
 if (failures.length) {
   console.error(`\n[check-build] FAILED (${failures.length}):`);

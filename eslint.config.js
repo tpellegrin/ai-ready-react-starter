@@ -131,6 +131,16 @@ const STYLED_OUTSIDE_STYLES = [
   },
 ];
 
+/** Our own <Redirect> also arrives when somebody asks twice. */
+const ROUTER_REDIRECT = [
+  {
+    name: 'react-router-dom',
+    importNames: ['Navigate'],
+    message:
+      'Lead on to another address with <Redirect to> from globals/navigation/Redirect: <Navigate> can leave an empty page (docs/routing.md#leading-on-to-another-address).',
+  },
+];
+
 /**
  * Lint policy (see docs/guardrails.md):
  * - Type-aware rules everywhere TypeScript can type the file (project service).
@@ -144,6 +154,7 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       'dist-*/**',
+      'build/**',
       'coverage/**',
       'storybook-static/**',
       'reports/**',
@@ -154,9 +165,12 @@ export default tseslint.config(
       // Linted at their virtual src/ paths by `pnpm arch:check`.
       'scripts/architecture/fixtures/**',
       'scripts/architecture/support/**',
-      // Linted inside the adopted copy by `pnpm adopt:check --scenario product|design`.
-      'scripts/adoption/product/**',
-      'scripts/adoption/design/**',
+      // starter:maintenance-start
+      // Linted inside the adopted copy by `pnpm adopt:check`.
+      'scripts/adoption/{design,mixed,product,website}/**',
+      'scripts/evaluation/solutions/**',
+      'scripts/profiles/**/*.{ts,tsx}',
+      // starter:maintenance-end
     ],
   },
   {
@@ -250,7 +264,7 @@ export default tseslint.config(
         'error',
         {
           patterns: RESTRICTED_IMPORT_PATTERNS,
-          paths: STYLED_OUTSIDE_STYLES,
+          paths: [...STYLED_OUTSIDE_STYLES, ...ROUTER_REDIRECT],
         },
       ],
       // Dev dependencies (msw, testing libraries, Storybook) only in tests,
@@ -278,14 +292,15 @@ export default tseslint.config(
   ...storybookPlugin.configs['flat/recommended'],
 
   // Raw network and storage APIs (docs/guardrails.md). Production code reaches
-  // the network through src/api/http and storage through the modules below.
+  // the server through src/api/http and storage through the modules below.
   {
     files: ['src/**/*.{ts,tsx}'],
     rules: restrictedApis(NETWORK_RULES, STORAGE_RULES),
   },
   {
-    // The HTTP client is the only fetch caller.
-    files: ['src/api/http/**/*.ts'],
+    // Only the HTTP client talks to an API. The other module asks for the
+    // app's own files, also on a website without one.
+    files: ['src/api/http/**/*.ts', 'src/utils/appFiles/**/*.ts'],
     rules: restrictedApis(STORAGE_RULES),
   },
   {
@@ -361,6 +376,9 @@ export default tseslint.config(
       '*.config.{js,ts}',
       'eslint/**/*.js',
       'scripts/**/*.mjs',
+      // starter:maintenance-start
+      'scripts/evaluation/oracles/*.ts',
+      // starter:maintenance-end
       'e2e/**/*.ts',
       '.storybook/main.ts',
       '.storybook/vite.config.ts',

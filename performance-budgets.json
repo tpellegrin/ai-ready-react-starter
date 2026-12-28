@@ -1,0 +1,7 @@
+{
+  "$comment": "The most `pnpm check:build` allows, in kB as downloaded. Change a number only together with what makes it necessary, and say why: docs/guardrails.md#evolving-limits-deliberately.",
+  "initialJs": 175,
+  "onDemandJs": 60,
+  "css": 2,
+  "preloadedFonts": 60
+}
