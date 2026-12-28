@@ -16,5 +16,6 @@ describe('__Name__ page', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: '__title__' }),
     ).toBeInTheDocument();
+    expect(document.title).toMatch('__title__ · ');
   });
 });

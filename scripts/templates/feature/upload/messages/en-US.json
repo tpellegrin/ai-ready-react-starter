@@ -1,0 +1,19 @@
+{
+  "title": "__FeatureTitle__",
+  "upload": {
+    "label": "Add a file",
+    "description": "PDF, PNG or JPEG, up to {size}.",
+    "sending": "Uploading {name}…",
+    "failed": "The upload of {name} didn't finish"
+  },
+  "problem": {
+    "type": "Choose a PDF, PNG or JPEG file.",
+    "size": "This file is larger than {size}.",
+    "empty": "This file is empty."
+  },
+  "list": {
+    "loading": "Loading __feature_title__…",
+    "errorTitle": "We couldn't load this list",
+    "empty": "No files yet."
+  }
+}

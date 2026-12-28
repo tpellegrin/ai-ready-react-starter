@@ -1,4 +1,4 @@
-import { Text } from 'components/Text';
+import { PageHeader } from 'components/PageHeader';
 import { useI18n } from 'i18n/provider';
 __featureImport__
 import { ___Name__Root } from './styles';
@@ -10,11 +10,11 @@ import { ___Name__Root } from './styles';
 export function __Name__() {
   const { t } = useI18n();
   return (
-    <___Name__Root>
-      <Text as="h1" variant="headingLg">
-        {t('guest.__key__.title')}
-      </Text>
-      <Text color="secondary">{t('guest.__key__.intro')}</Text>
+    <___Name__Root forwardedAs="main" width="text">
+      <PageHeader
+        title={t('guest.__key__.title')}
+        description={t('guest.__key__.intro')}
+      />
       __featureElement__
     </___Name__Root>
   );

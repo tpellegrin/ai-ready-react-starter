@@ -1,0 +1,19 @@
+{
+  "title": "__FeatureTitle__",
+  "upload": {
+    "label": "Añadir un archivo",
+    "description": "PDF, PNG o JPEG, de hasta {size}.",
+    "sending": "Subiendo {name}…",
+    "failed": "La subida de {name} no ha terminado"
+  },
+  "problem": {
+    "type": "Elige un archivo PDF, PNG o JPEG.",
+    "size": "Este archivo supera {size}.",
+    "empty": "Este archivo está vacío."
+  },
+  "list": {
+    "loading": "Cargando la lista…",
+    "errorTitle": "No se ha podido cargar esta lista",
+    "empty": "Todavía no hay archivos."
+  }
+}
