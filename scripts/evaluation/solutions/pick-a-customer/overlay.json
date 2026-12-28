@@ -1,0 +1,21 @@
+{
+  "$comment": "A solution of briefs/pick-a-customer.md on top of the generated page (scripts/lib/overlay.mjs). Written for this revision; `pnpm eval` runs it.",
+  "replace": {
+    "src/views/user/NewOrder/index.tsx": "0edbd1d59c8d51f4f926b643cd835bf20b70a1882a3711a14c10b7bfbbebaec4"
+  },
+  "insert": [
+    {
+      "file": "src/mocks/handlers.ts",
+      "marker": "starter:gen mock-imports",
+      "lines": ["import { orderHandlers } from 'features/orders/mocks';"]
+    },
+    {
+      "file": "src/mocks/handlers.ts",
+      "marker": "starter:gen mock-handlers",
+      "lines": ["...orderHandlers,"]
+    }
+  ],
+  "copyReplace": {
+    "user.newOrder.intro": "What people can do on the new order page."
+  }
+}

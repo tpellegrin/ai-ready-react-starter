@@ -1,0 +1,23 @@
+{
+  "user": {
+    "newOrder": {
+      "intro": "Find the customer by part of the name or the city."
+    }
+  },
+  "orders": {
+    "fields": {
+      "customer": "Customer",
+      "note": "Note"
+    },
+    "actions": {
+      "create": "Create order"
+    },
+    "feedback": {
+      "created": "Order created",
+      "number": "Number {number}"
+    },
+    "errors": {
+      "onHold": "This customer may not order at the moment. Choose another one."
+    }
+  }
+}

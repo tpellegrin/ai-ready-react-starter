@@ -1,0 +1,16 @@
+{
+  "invoices": {
+    "actions": {
+      "pay": "Marcar como paga"
+    },
+    "fields": {
+      "paidOn": "Paga em"
+    },
+    "errors": {
+      "future": "Este dia ainda não chegou. Informe o dia em que o dinheiro entrou."
+    },
+    "feedback": {
+      "paid": "Marcada como paga"
+    }
+  }
+}

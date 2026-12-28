@@ -1,0 +1,16 @@
+{
+  "invoices": {
+    "actions": {
+      "pay": "Mark as paid"
+    },
+    "fields": {
+      "paidOn": "Paid on"
+    },
+    "errors": {
+      "future": "This day is still to come. Enter the day the money arrived."
+    },
+    "feedback": {
+      "paid": "Marked as paid"
+    }
+  }
+}

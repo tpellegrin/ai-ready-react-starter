@@ -1,0 +1,43 @@
+{
+  "$comment": "A solution of briefs/our-brand-in-two-languages.md (scripts/lib/overlay.mjs). Written for this revision; `pnpm eval` runs it.",
+  "remove": {
+    "src/i18n/locales/es-ES.json": "*"
+  },
+  "edit": [
+    {
+      "file": ".env.development",
+      "from": "VITE_APP_NAME=React Starter\n",
+      "to": "VITE_APP_NAME=Norte\n"
+    },
+    {
+      "file": ".env.example",
+      "from": "VITE_APP_NAME=React Starter\n",
+      "to": "VITE_APP_NAME=Norte\n"
+    },
+    {
+      "file": ".env.production",
+      "from": "VITE_APP_NAME=React Starter\n",
+      "to": "VITE_APP_NAME=Norte\n"
+    },
+    {
+      "file": ".env.storybook",
+      "from": "VITE_APP_NAME=React Starter\n",
+      "to": "VITE_APP_NAME=Norte\n"
+    },
+    {
+      "file": ".env.test",
+      "from": "VITE_APP_NAME=React Starter\n",
+      "to": "VITE_APP_NAME=Norte\n"
+    },
+    {
+      "file": "src/styles/themes/brand.ts",
+      "from": "export const brand = extendTheme(base, {});\n",
+      "to": "const GREEN = '#0B5D3B';\n\n/** Norte: green ink for what one can do, square corners, warm paper. */\nexport const brand = extendTheme(base, {\n  colors: {\n    text: { primary: '#1B1B18', accent: GREEN, link: GREEN },\n    surface: { base: '#FBF8F3', accent: GREEN },\n    border: { focus: GREEN },\n    action: { primary: GREEN, primaryHover: '#084A2F', accent: GREEN },\n    icon: { primary: '#1B1B18', accent: GREEN },\n  },\n  borderRadii: { button: '0', control: '0' },\n});\n"
+    },
+    {
+      "file": "src/i18n/languages.ts",
+      "from": "  'es-ES': {\n    name: 'Español',\n    currency: 'EUR',\n    load: () => import('./locales/es-ES.json'),\n  },\n",
+      "to": ""
+    }
+  ]
+}
