@@ -1,5 +1,5 @@
 // @ts-check
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,8 +17,8 @@ const PRIVATE_NODE_MODULES = new Set(['.cache', '.tmp', '.vite', '.vite-temp']);
  * stay private to the copy. Never install packages inside a workspace: the
  * symlinks point at the checkout.
  *
- * With `git: true` the copy becomes a one-commit git repository, like a fresh
- * clone of the starter (adoption reads git and records the revision).
+ * With `git: true` the copy becomes a one-commit git repository, like one
+ * created from the starter as a template: the history is its own.
  *
  * @param {string} projectRoot
  * @param {string} prefix
@@ -38,36 +38,36 @@ export const createWorkspace = (projectRoot, prefix, { git = false } = {}) => {
   // packages (node_modules entries there are symlinks already).
   for (const entry of fs.readdirSync(path.join(projectRoot, 'node_modules'))) {
     if (PRIVATE_NODE_MODULES.has(entry)) continue;
-    fs.symlinkSync(
-      fs.realpathSync(path.join(projectRoot, 'node_modules', entry)),
-      path.join(modules, entry),
-    );
+    const installed = path.join(projectRoot, 'node_modules', entry);
+    // An upgrade can leave a link to a package it removed: not installed.
+    if (!fs.existsSync(installed)) continue;
+    fs.symlinkSync(fs.realpathSync(installed), path.join(modules, entry));
   }
 
-  if (git) {
-    const identity = [
-      '-c',
-      'user.name=starter',
-      '-c',
-      'user.email=starter@localhost',
-    ];
-    for (const args of [
-      ['init', '--quiet'],
-      ['add', '--all'],
-      [
-        ...identity,
-        'commit',
-        '--quiet',
-        '--no-verify',
-        '-m',
-        'chore: starter copy',
-      ],
-    ]) {
-      const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
-      if (result.status !== 0) {
-        throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
-      }
+  /** @param {string[]} args */
+  const runGit = (args) => {
+    const result = spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+    if (result.status !== 0) {
+      throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
     }
+    return result.stdout.trim();
+  };
+  /** Commits everything in the copy; returns the commit. @param {string} message */
+  const commit = (message) => {
+    runGit(['add', '--all']);
+    runGit([
+      ...['-c', 'user.name=starter', '-c', 'user.email=starter@localhost'],
+      ...['-c', 'commit.gpgsign=false'],
+      ...['commit', '--quiet', '--no-verify', '-m', message],
+    ]);
+    return runGit(['rev-parse', 'HEAD']);
+  };
+  /** Files that differ from the last commit, as `git status` prints them. */
+  const changes = () =>
+    runGit(['status', '--porcelain', '--untracked-files=all']);
+  if (git) {
+    runGit(['init', '--quiet']);
+    commit('chore: starter copy');
   }
 
   /**
@@ -89,6 +89,32 @@ export const createWorkspace = (projectRoot, prefix, { git = false } = {}) => {
     return { status: result.status ?? 1, output };
   };
 
+  /**
+   * `run` without waiting: for commands that do not depend on each other.
+   * @param {string} command
+   * @param {string[]} args
+   * @returns {Promise<{ status: number, output: string }>}
+   */
+  const start = (command, args) =>
+    new Promise((resolve) => {
+      const bin = path.join(dir, 'node_modules/.bin', command);
+      const child = spawn(fs.existsSync(bin) ? bin : command, args, {
+        cwd: dir,
+        env: { ...process.env, CI: 'true', FORCE_COLOR: '0' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let output = '';
+      for (const stream of [child.stdout, child.stderr]) {
+        stream.on('data', (chunk) => {
+          output += String(chunk);
+        });
+      }
+      child.on('error', (error) =>
+        resolve({ status: 1, output: String(error) }),
+      );
+      child.on('close', (code) => resolve({ status: code ?? 1, output }));
+    });
+
   /** Lists every file under `relative` (minus .git and node_modules) with its size and mtime. */
   const snapshot = (relative = 'src') =>
     listFiles(path.join(dir, relative))
@@ -101,7 +127,31 @@ export const createWorkspace = (projectRoot, prefix, { git = false } = {}) => {
 
   const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
 
-  return { dir, run, snapshot, cleanup };
+  return { dir, run, start, commit, changes, snapshot, cleanup };
+};
+
+/**
+ * Runs `work` for every item, at most `limit` at a time; results in order.
+ * @template TItem, TResult
+ * @param {readonly TItem[]} items
+ * @param {number} limit
+ * @param {(item: TItem) => Promise<TResult>} work
+ * @returns {Promise<TResult[]>}
+ */
+export const inPool = async (items, limit, work) => {
+  /** @type {TResult[]} */
+  const results = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next;
+        next += 1;
+        results[index] = await work(/** @type {TItem} */ (items[index]));
+      }
+    }),
+  );
+  return results;
 };
 
 /** @param {string} dir @returns {string[]} */

@@ -1,0 +1,8 @@
+{
+  "public": {
+    "home": {
+      "title": "Boas-vindas a {name}",
+      "intro": "Esta página é aberta a todas as pessoas."
+    }
+  }
+}

@@ -1,329 +1,271 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * Turns the starter into your project by removing starter-only code.
+ * Turns the starter into your product (docs/adoption.md).
  *
- *   pnpm adopt --remove-demo [--remove-reference] [--dry-run]
+ *   pnpm adopt [--profile application|public|mixed] [--remove-demo] [--remove-reference]
+ *   pnpm adopt --after-update
  *
+ * --profile           What the product is; chosen once, with the first run
+ *                     (default: application).
  * --remove-demo       DemoHub, demo auth, public onboarding preview, the demo
  *                     build and its GitHub Pages workflow.
  * --remove-reference  The Resource reference feature (keep it until your
  *                     first real feature follows its patterns).
- * --dry-run           Print every change without writing anything.
+ * --after-update      In a product that took newer starter files: resolve the
+ *                     starter: markers they brought, remove what they brought
+ *                     of removed groups, and bring the adoption record up to
+ *                     date.
+ * --dry-run           Print the plan without writing anything.
+ * --json              Print the plan as JSON (with or without --dry-run).
  *
- * What each group removes is declared in starter.manifest.json (files,
- * package scripts, i18n keys) and in marker regions inside files:
+ * Groups are declared in starter.manifest.json and marked in shared files
+ * with `starter:<group>-start|else|end` comments (lib/adoption/markers.mjs).
+ * The plan (lib/adoption/plan.mjs) skips groups that are already removed and
+ * refuses to touch anything that is not the starter's unchanged code; the
+ * preview is the plan the run applies, all or nothing (lib/adoption/apply.mjs).
  *
- *   // starter:demo-start          lines removed with the group...
- *   // starter:demo-else           ...optionally followed by commented-out
- *   // replacement();              lines that are uncommented instead
- *   // starter:demo-end
- *
- * (`#` comments work the same in YAML/.env files; JSX uses
- * `{/* starter:reference-start *\/}` without an else branch.)
- *
- * Every marker is validated before the first write. Run `pnpm validate`
- * afterwards; `pnpm adopt:check` proves the result in a temporary copy.
+ * Exit codes: 0 done or nothing to do, 1 refused or failed (nothing changed),
+ * 2 wrong usage or an invalid manifest. `pnpm adopt:check` proves the result
+ * in temporary copies (starter only).
  */
-import { execFileSync, spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { listProjectFiles } from './lib/files.mjs';
+import {
+  applyOperations,
+  recoverInterrupted,
+  WORK_DIR,
+} from './lib/adoption/apply.mjs';
+import { groupEffects, planAdoption } from './lib/adoption/plan.mjs';
+import { loadProjectOrExit, MANIFEST_FILE, PROFILES } from './lib/project.mjs';
 
-const projectRoot = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const project = loadProjectOrExit(root, 'adopt');
+const groupFlags = Object.entries(project.groups).flatMap(([name, group]) =>
+  group.flag ? [{ name, option: group.flag.replace(/^--/, '') }] : [],
 );
-const manifestPath = path.join(projectRoot, 'starter.manifest.json');
-const localesDir = path.join(projectRoot, 'src/i18n/locales');
-const TEXT_FILE =
-  /\.(?:[cm]?[jt]sx?|json|ya?ml|html|css)$|(?:^|\/)\.env(?:\.[\w.-]+)?$/;
 
 /** @param {string} message @returns {never} */
-const exit = (message) => {
-  console.error(`[adopt] ${message}`);
-  process.exit(1);
+const usageError = (message) => {
+  console.error(`[adopt] ${message}\nRun \`pnpm adopt --help\`.`);
+  process.exit(2);
 };
-
-/**
- * @typedef {{ flag: string, description: string, delete: string[], packageScripts: string[], i18nKeys: string[] }} Group
- * @typedef {{ starter: Record<string, string>, groups: Record<string, Group>, adoption: unknown }} Manifest
- */
-/** @param {string} file @returns {unknown} */
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-const manifest = /** @type {Manifest} */ (readJson(manifestPath));
-
-const { values } = parseArgs({
-  options: {
-    'remove-demo': { type: 'boolean', default: false },
-    'remove-reference': { type: 'boolean', default: false },
-    'dry-run': { type: 'boolean', default: false },
-    help: { type: 'boolean', default: false },
-  },
-});
-const groups = [
-  ...(values['remove-demo'] ? ['demo'] : []),
-  ...(values['remove-reference'] ? ['reference'] : []),
-];
-if (values.help || !groups.length) {
-  console.log(
-    'Usage: pnpm adopt --remove-demo [--remove-reference] [--dry-run]\n',
-  );
-  for (const group of Object.values(manifest.groups)) {
-    console.log(`  ${group.flag.padEnd(20)} ${group.description}`);
+const parse = () => {
+  try {
+    return parseArgs({
+      options: {
+        .../** @type {Record<string, { type: 'boolean' }>} */ (
+          Object.fromEntries(
+            groupFlags.map(({ option }) => [option, { type: 'boolean' }]),
+          )
+        ),
+        profile: { type: 'string' },
+        'after-update': { type: 'boolean' },
+        'dry-run': { type: 'boolean' },
+        json: { type: 'boolean' },
+        help: { type: 'boolean' },
+      },
+    }).values;
+  } catch (error) {
+    return usageError(error instanceof Error ? error.message : String(error));
   }
+};
+const values = /** @type {Record<string, string | boolean | undefined>} */ (
+  parse()
+);
+const json = values.json === true;
+const dryRun = values['dry-run'] === true;
+const groups = groupFlags
+  .filter(({ option }) => values[option])
+  .map(({ name }) => name);
+const profile = PROFILES.find((name) => name === values.profile);
+if (values.profile !== undefined && !profile) {
+  usageError(
+    `Unknown profile "${String(values.profile)}": use ${PROFILES.join(', ')}.`,
+  );
+}
+
+if (values.help || (!groups.length && !profile && !values['after-update'])) {
+  console.log(
+    'Usage: pnpm adopt [--profile <name>] [--remove-demo] [--remove-reference] [--dry-run] [--json]\n       pnpm adopt --after-update [--dry-run]\n',
+  );
+  console.log(
+    `This is ${project.mode === 'starter' ? 'the starter (not adopted yet)' : `a product: "${project.profile}" profile, adopted ${project.adoption?.date ?? ''}, removed ${project.removed.join(', ') || 'nothing'}`}.\n`,
+  );
+  for (const name of PROFILES) {
+    const definition = project.profiles[name];
+    if (definition)
+      console.log(`  --profile ${name.padEnd(12)} ${definition.description}`);
+  }
+  for (const group of Object.values(project.groups)) {
+    if (group.flag)
+      console.log(`  ${group.flag.padEnd(22)} ${group.description}`);
+  }
+  console.log(
+    `  ${'--after-update'.padEnd(22)} After taking newer starter files into a product: remove what they brought of removed groups.`,
+  );
   process.exit(values.help ? 0 : 1);
 }
-const dryRun = values['dry-run'];
-
-// --- Collect files ------------------------------------------------------
-const trackedFiles = listProjectFiles(projectRoot);
-
-const deletions = groups.flatMap((name) => manifest.groups[name]?.delete ?? []);
-const isDeleted = (/** @type {string} */ file) =>
-  deletions.some((target) => file === target || file.startsWith(`${target}/`));
-
-// --- Plan marker edits (validate everything before writing) -------------
-const MARKER = /starter:([a-z]+)-(start|else|end)\b/;
-/**
- * In Markdown only whole-line HTML comments are markers
- * (`<!-- starter:reference-start -->` … `<!-- starter:reference-end -->`,
- * no else branch), so docs can show the code markers as examples.
- */
-const MARKDOWN_MARKER = /^\s*<!--\s*starter:([a-z]+)-(start|end)\s*-->\s*$/;
-
-/**
- * @param {string} file
- * @param {string} text
- * @param {RegExp} marker
- * @returns {{ text: string, regions: number }}
- */
-const applyMarkers = (file, text, marker) => {
-  const lines = text.split('\n');
-  /** @type {string[]} */
-  const output = [];
-  /** @type {{ group: string, line: number, phase: 'start' | 'else', prefix: string, remove: boolean } | null} */
-  let open = null;
-  let regions = 0;
-
-  lines.forEach((line, index) => {
-    const match = marker.exec(line);
-    const where = `${file}:${index + 1}`;
-    if (match) {
-      const [, group = '', phase] = match;
-      if (!manifest.groups[group])
-        exit(`${where}: unknown marker group "${group}".`);
-      const prefix = /^\s*(\/\/|#)/.exec(line)?.[1] ?? '';
-      if (phase === 'start') {
-        if (open)
-          exit(
-            `${where}: nested marker inside the region opened at line ${open.line}.`,
-          );
-        open = {
-          group,
-          line: index + 1,
-          phase: 'start',
-          prefix,
-          remove: groups.includes(group),
-        };
-        if (!open.remove) output.push(line);
-        return;
-      }
-      if (!open || open.group !== group)
-        exit(`${where}: "${phase}" marker without a matching start.`);
-      if (phase === 'else') {
-        if (!open.prefix)
-          exit(`${where}: else branches need // or # comments.`);
-        open.phase = 'else';
-        if (!open.remove) output.push(line);
-        return;
-      }
-      if (open.remove) regions += 1;
-      else output.push(line);
-      open = null;
-      return;
-    }
-    if (!open || !open.remove) {
-      output.push(line);
-    } else if (open.phase === 'else') {
-      const uncommented = new RegExp(
-        `^(\\s*)${open.prefix === '#' ? '#' : '//'} ?`,
-      ).exec(line);
-      if (!uncommented)
-        exit(
-          `${where}: else-branch lines must be commented with "${open.prefix}".`,
-        );
-      output.push(line.replace(uncommented[0], uncommented[1] ?? ''));
-    }
-  });
-  if (open)
-    exit(
-      `${file}: region opened at line ${/** @type {{ line: number }} */ (open).line} is never closed.`,
-    );
-  return { text: output.join('\n'), regions };
-};
-
-/** @type {Array<{ file: string, text: string, regions: number }>} */
-const edits = [];
-for (const file of trackedFiles) {
-  const markdown = file.endsWith('.md');
-  if (
-    isDeleted(file) ||
-    (!markdown && !TEXT_FILE.test(file)) ||
-    file === 'scripts/adopt.mjs'
-  )
-    continue;
-  const text = fs.readFileSync(path.join(projectRoot, file), 'utf8');
-  if (!text.includes('starter:')) continue;
-  const result = applyMarkers(file, text, markdown ? MARKDOWN_MARKER : MARKER);
-  if (result.regions) edits.push({ file, ...result });
+if (values['after-update'] && project.mode === 'starter') {
+  usageError('--after-update is for products; this is the starter itself.');
 }
 
-// --- package.json scripts and i18n keys ----------------------------------
-const packagePath = path.join(projectRoot, 'package.json');
-const pkg = /** @type {{ scripts: Record<string, string> }} */ (
-  readJson(packagePath)
-);
-const scripts = groups
-  .flatMap((name) => manifest.groups[name]?.packageScripts ?? [])
-  .filter((name) => name in pkg.scripts);
-const i18nKeys = groups.flatMap(
-  (name) => manifest.groups[name]?.i18nKeys ?? [],
-);
-
-/**
- * @param {Record<string, unknown>} object
- * @param {string} dotted
- */
-const deleteKey = (object, dotted) => {
-  const parts = dotted.split('.');
-  const last = parts.pop() ?? '';
-  /** @type {unknown} */
-  let parent = object;
-  for (const part of parts) {
-    if (!parent || typeof parent !== 'object') return false;
-    parent = /** @type {Record<string, unknown>} */ (parent)[part];
-  }
-  if (!parent || typeof parent !== 'object' || !(last in parent)) return false;
-  delete (/** @type {Record<string, unknown>} */ (parent)[last]);
-  return true;
-};
-
-// --- Provenance ---------------------------------------------------------
-/**
- * @typedef {{ commit: string, uncommittedChanges: boolean } | null} Revision
- * @typedef {{ removed?: unknown, starterRevision?: Revision }} AdoptionRecord
- */
-const previousAdoption = /** @type {AdoptionRecord} */ (
-  manifest.adoption ?? {}
-);
-/** The commit this run starts from (null outside a git checkout). @returns {Revision} */
-const readRevision = () => {
-  /** @param {string[]} args */
-  const git = (args) =>
-    execFileSync('git', args, {
-      cwd: projectRoot,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-      .toString()
-      .trim();
-  try {
-    return {
-      commit: git(['rev-parse', 'HEAD']),
-      uncommittedChanges: git(['status', '--porcelain']) !== '',
-    };
-  } catch {
-    return null;
-  }
-};
-// Recorded by the first adoption run only: later runs (e.g. removing the
-// reference feature weeks later) happen on the product's own commits.
-const starterRevision =
-  previousAdoption.starterRevision !== undefined
-    ? previousAdoption.starterRevision
-    : readRevision();
-
-// --- Report ------------------------------------------------------------
-const rel = (/** @type {string} */ file) => file;
-console.log(
-  `[adopt] Removing: ${groups.join(', ')}${dryRun ? ' (dry run)' : ''}`,
-);
-console.log(
-  `  record  starter.manifest.json › adoption (starter revision ${
-    starterRevision
-      ? `${starterRevision.commit}${starterRevision.uncommittedChanges ? ' + uncommitted changes' : ''}`
-      : 'unknown: not a git checkout'
-  })`,
-);
-for (const target of deletions) {
-  if (fs.existsSync(path.join(projectRoot, target)))
-    console.log(`  delete  ${rel(target)}`);
+// An earlier run that was killed is undone first, never built upon.
+const recovery = recoverInterrupted(root);
+if (recovery.blocked.length) {
+  console.error(
+    `[adopt] An earlier run was interrupted, and these files changed since, so they were not put back: ${recovery.blocked.join(', ')}.\nTheir originals are in ${WORK_DIR}/old. Sort them out, delete ${WORK_DIR}, then run the command again.`,
+  );
+  process.exit(1);
 }
-for (const edit of edits) {
-  console.log(
-    `  edit    ${edit.file} (${edit.regions} region${edit.regions > 1 ? 's' : ''})`,
+if (recovery.recovered) {
+  console.error(
+    '[adopt] An earlier run was interrupted: its changes were undone before starting.',
   );
 }
-for (const name of scripts) console.log(`  script  package.json › ${name}`);
-for (const key of i18nKeys) console.log(`  i18n    ${key}`);
 
+const plan = await planAdoption({
+  root,
+  request: { groups, profile, afterUpdate: values['after-update'] === true },
+});
+const { operations, conflicts, pending, already } = plan;
+
+const NEXT = {
+  application: [
+    'pnpm validate, then pnpm verify (what CI runs)',
+    'your real sign-in (docs/recipes/real-auth-adapter.md) and VITE_API_BASE_URL',
+  ],
+  public: ['pnpm validate, then pnpm verify (what CI runs)'],
+  mixed: [
+    'pnpm validate, then pnpm verify (what CI runs)',
+    'your real sign-in (docs/recipes/real-auth-adapter.md) and VITE_API_BASE_URL',
+  ],
+};
+const next =
+  plan.status === 'ready' && !values['after-update']
+    ? [...NEXT[plan.profile], 'docs/adoption.md for the rest of the checklist']
+    : plan.status === 'ready'
+      ? ['pnpm validate']
+      : [];
+
+/** What goes, what stays, and how to remove the rest later: one line each. */
+const effects = () =>
+  groupEffects(plan).map(
+    ({ verb, name, note }) =>
+      `  ${verb.padEnd(8)} ${name}: ${project.groups[name]?.description ?? ''}${note ? ` (${note})` : ''}`,
+  );
+
+/**
+ * A folder that goes as a whole is one line; `--json` lists every file.
+ * @param {typeof operations} list
+ */
+const byFolder = (list) => {
+  // Of the groups that go now (again), the outermost folder first.
+  const folders = [...pending, ...project.removed]
+    .flatMap((name) => project.groups[name]?.delete ?? [])
+    .sort((a, b) => a.length - b.length);
+  /** @type {Map<string, { kind: string, path: string, details: string[], files: number }>} */
+  const rows = new Map();
+  for (const { kind, path: file, details } of list) {
+    const folder =
+      kind === 'delete'
+        ? folders.find((entry) => file.startsWith(`${entry}/`))
+        : undefined;
+    const key = folder ? `${folder}/` : file;
+    const row = rows.get(key);
+    if (row) row.files += 1;
+    else rows.set(key, { kind, path: key, details, files: folder ? 1 : 0 });
+  }
+  return [...rows.values()].map(({ files, details, ...row }) => ({
+    ...row,
+    details: files
+      ? [`${files} file${files === 1 ? '' : 's'}, ${details.join(', ')}`]
+      : details,
+  }));
+};
+
+if (json) {
+  console.log(
+    JSON.stringify(
+      {
+        status: plan.status,
+        applied: plan.status === 'ready' && !dryRun,
+        mode: project.mode,
+        profile: plan.profile,
+        removing: pending,
+        alreadyRemoved: already,
+        operations: operations.map(({ kind, path: file, details }) => ({
+          kind,
+          path: file,
+          details,
+        })),
+        conflicts,
+        next,
+      },
+      null,
+      2,
+    ),
+  );
+} else if (plan.status === 'nothing') {
+  console.log(
+    `[adopt] Nothing to do: ${already.length ? `${already.join(', ')} already removed (adopted ${project.adoption?.date ?? ''})` : 'the project already matches its record'}. No file changed.`,
+  );
+} else if (plan.status === 'refused') {
+  console.error(
+    `[adopt] Refused: ${conflicts.length} problem(s), nothing was changed.\n`,
+  );
+  /** @type {Map<string, typeof conflicts>} */
+  const byFix = new Map();
+  for (const conflict of conflicts) {
+    byFix.set(conflict.fix, [...(byFix.get(conflict.fix) ?? []), conflict]);
+  }
+  for (const [fix, list] of byFix) {
+    for (const { path: file, line, message } of list) {
+      console.error(`  ✗ ${file}${line ? `:${line}` : ''} ${message}`);
+    }
+    console.error(`    → ${fix}\n`);
+  }
+} else {
+  if (project.mode === 'starter') {
+    console.log(
+      `[adopt] Profile "${plan.profile}": ${project.profiles[plan.profile]?.description ?? ''}`,
+    );
+  }
+  for (const line of effects()) console.log(line);
+  console.log(dryRun ? '\nDry run. It would:' : '');
+  for (const { kind, path: file, details } of byFolder(operations)) {
+    console.log(
+      `  ${kind.padEnd(7)} ${file}${details.length ? `  (${details.join('; ')})` : ''}`,
+    );
+  }
+}
+
+if (plan.status === 'refused') process.exit(1);
+if (plan.status === 'nothing') process.exit(0);
 if (dryRun) {
-  console.log('[adopt] Dry run: nothing was written.');
+  if (!json) {
+    console.log(
+      '\n[adopt] Nothing was changed. Every file by name: add --json.',
+    );
+  }
   process.exit(0);
 }
 
-// --- Write --------------------------------------------------------------
-for (const target of deletions) {
-  fs.rmSync(path.join(projectRoot, target), { recursive: true, force: true });
+try {
+  applyOperations(root, operations);
+} catch (error) {
+  console.error(
+    `[adopt] Failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  process.exit(1);
 }
-for (const edit of edits) {
-  fs.writeFileSync(path.join(projectRoot, edit.file), edit.text);
+if (!json) {
+  console.log(
+    `\n[adopt] Done: ${operations.length} file(s), recorded in ${MANIFEST_FILE}. Next:`,
+  );
+  for (const [index, step] of next.entries()) {
+    console.log(`  ${index + 1}. ${step}`);
+  }
 }
-for (const name of scripts) delete pkg.scripts[name];
-fs.writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
-
-for (const file of fs.readdirSync(localesDir)) {
-  if (!file.endsWith('.json') || file === 'pseudo.json') continue;
-  const localePath = path.join(localesDir, file);
-  const locale = /** @type {Record<string, unknown>} */ (readJson(localePath));
-  for (const key of i18nKeys) deleteKey(locale, key);
-  fs.writeFileSync(localePath, `${JSON.stringify(locale, null, 2)}\n`);
-}
-
-const previous = Array.isArray(previousAdoption.removed)
-  ? /** @type {string[]} */ (previousAdoption.removed)
-  : [];
-manifest.adoption = {
-  removed: [...new Set([...previous, ...groups])],
-  date: new Date().toISOString().slice(0, 10),
-  starterRevision,
-};
-fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-
-/** @param {string} command @param {string[]} args */
-const run = (command, args) => {
-  const result = spawnSync(command, args, {
-    cwd: projectRoot,
-    stdio: 'inherit',
-  });
-  if (result.status !== 0) exit(`"${command} ${args.join(' ')}" failed.`);
-};
-run(process.execPath, [path.join(projectRoot, 'scripts/i18n-pseudo.mjs')]);
-run(path.join(projectRoot, 'node_modules/.bin/prettier'), [
-  '--write',
-  '--log-level=warn',
-  'package.json',
-  'starter.manifest.json',
-  'src/i18n/locales',
-  ...edits
-    .map((edit) => edit.file)
-    .filter((file) => !/(?:^|\/)\.env/.test(file)),
-]);
-
-console.log(`[adopt] Done. Next steps:
-  1. Run pnpm validate (and pnpm adopt:check in CI) to confirm everything passes.
-  2. Wire your real auth (docs/recipes/real-auth-adapter.md) and API base URL.
-  3. Review docs/adoption.md for the remaining replaceable pieces.`);
