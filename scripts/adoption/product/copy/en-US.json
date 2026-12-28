@@ -1,12 +1,80 @@
 {
+  "user": {
+    "invoices": {
+      "title": "Invoices"
+    },
+    "nav": {
+      "invoices": "Invoices"
+    }
+  },
   "invoices": {
-    "form": {
-      "title": "New invoice",
+    "title": "Invoices",
+    "fields": {
+      "number": "Invoice",
       "customer": "Customer",
+      "subject": "For",
+      "issuedOn": "Issued",
+      "dueOn": "Due",
+      "status": "Status",
       "amount": "Amount",
-      "submit": "Create invoice",
-      "submitting": "Creating…",
-      "created": "Invoice created"
+      "updatedAt": "Last changed",
+      "actions": "Actions"
+    },
+    "status": {
+      "all": "All",
+      "draft": "Draft",
+      "sent": "Sent",
+      "overdue": "Overdue",
+      "paid": "Paid"
+    },
+    "totals": {
+      "outstanding": "Outstanding",
+      "overdue": "Of which overdue",
+      "drafts": "Drafts to send"
+    },
+    "filters": {
+      "search": "Search invoices",
+      "clear": "Clear search and filters"
+    },
+    "actions": {
+      "create": "New invoice",
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "delete": "Delete",
+      "deleteNamed": "Delete {name}"
+    },
+    "list": {
+      "loading": "Loading invoices…",
+      "total": "{count} in total",
+      "errorTitle": "We couldn't load this list",
+      "emptyTitle": "No invoices yet",
+      "emptyDescription": "Create the first one as a draft and send it when it is ready.",
+      "noMatchesTitle": "No invoices match",
+      "noMatchesDescription": "Search by number, customer or subject, or clear the filters to see all of them."
+    },
+    "record": {
+      "title": "Invoice details",
+      "loading": "Loading details…",
+      "errorTitle": "We couldn't load the details",
+      "missingTitle": "This invoice doesn't exist",
+      "missingDescription": "It may have been a draft that was deleted, or the link is not complete."
+    },
+    "form": {
+      "createTitle": "New invoice",
+      "editTitle": "Edit invoice"
+    },
+    "errors": {
+      "onHold": "This customer is on hold. Choose another one, or ask finance to release them.",
+      "beforeIssue": "The due date can't be before the date of issue."
+    },
+    "confirmDelete": {
+      "title": "Delete this draft?",
+      "description": "{name} will be deleted for everyone. Its number is not used again."
+    },
+    "feedback": {
+      "created": "Invoice created",
+      "updated": "Changes saved",
+      "deleted": "Invoice deleted"
     }
   }
 }

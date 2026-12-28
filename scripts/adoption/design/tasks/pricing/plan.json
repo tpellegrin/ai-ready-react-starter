@@ -84,7 +84,7 @@
       "title": "Pricing",
       "route": {
         "path": "/pricing",
-        "group": "guest",
+        "group": "public",
         "status": "existing"
       },
       "view": "Pricing",
@@ -149,8 +149,8 @@
                 "export": "LayoutHeader"
               },
               {
-                "import": "components/LinkBase",
-                "export": "LinkBase"
+                "import": "views/public/common/AccountLink",
+                "export": "AccountLink"
               }
             ]
           },
@@ -236,7 +236,7 @@
               },
               {
                 "import": "components/Button",
-                "export": "Button"
+                "export": "ButtonLink"
               }
             ],
             "wrapper": "a local list: three columns on wide screens, one on narrow ones"
@@ -268,7 +268,7 @@
               },
               {
                 "import": "components/Button",
-                "export": "Button"
+                "export": "ButtonLink"
               }
             ]
           },
@@ -299,7 +299,7 @@
               },
               {
                 "import": "components/Button",
-                "export": "Button"
+                "export": "ButtonLink"
               }
             ],
             "wrapper": "a local emphasis border on the theme accent"
@@ -354,8 +354,8 @@
                 "export": "Text"
               },
               {
-                "import": "components/LinkBase",
-                "export": "LinkBase"
+                "import": "components/Button",
+                "export": "ButtonLink"
               }
             ]
           },
@@ -488,15 +488,6 @@
       "reason": "design-system"
     },
     {
-      "id": "d-sales",
-      "screen": "pricing",
-      "region": "business",
-      "reference": "pricing-desktop",
-      "observed": "\"Contact sales\" drawn like a button",
-      "implemented": "a link, because it opens an email rather than acting in the page",
-      "reason": "accessibility"
-    },
-    {
       "id": "d-mark",
       "screen": "pricing",
       "region": "brand",
@@ -508,8 +499,8 @@
   ],
   "acceptance": [
     {
-      "id": "ac-guest",
-      "text": "Guests open /pricing and see the three plans.",
+      "id": "ac-everyone",
+      "text": "Everyone can open /pricing, signed in or not, and sees the three plans.",
       "verify": "e2e",
       "where": "e2e/production/pricing.spec.ts"
     },
@@ -656,15 +647,32 @@
             "status": "accepted"
           }
         ]
+      },
+      {
+        "id": "round-3",
+        "focus": "A third round, months later: the shared components had changed, and the first two rounds had overlooked something",
+        "before": "round-2",
+        "after": "adoption-check",
+        "kept": true,
+        "findings": [
+          {
+            "id": "f-sales",
+            "capture": "desktop",
+            "region": "business",
+            "observed": "\"Contact sales\" is a link that looks like the text around it; in the export it is a button like the other two.",
+            "change": "Overlooked in both rounds, and explained away as a deviation. All three calls to action are ButtonLink now: links, because they lead elsewhere, with the look of buttons.",
+            "status": "fixed"
+          }
+        ]
       }
     ],
-    "best": "round-2",
+    "best": "adoption-check",
     "remaining": [
       {
         "id": "r-rhythm",
         "capture": "desktop",
         "region": "plans",
-        "text": "The export's 36–48 px section spacing is larger than the largest spacer token (32 px); the plans start about 55 px higher than in the export."
+        "text": "The export's 36–48 px section spacing is larger than the largest spacer token (32 px); the plans start about 30 px higher than in the export."
       },
       {
         "id": "r-cta-shape",

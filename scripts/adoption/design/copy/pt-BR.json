@@ -48,11 +48,10 @@
       "intro": "Acompanhe e aprove os gastos da equipe."
     }
   },
-  "guest": {
+  "public": {
     "pricing": {
       "title": "Preços simples para equipes em crescimento",
       "intro": "Envie faturas, acompanhe despesas e receba mais rápido. Mude ou cancele seu plano a qualquer momento.",
-      "signIn": "Entrar",
       "billing": {
         "legend": "Período de cobrança",
         "monthly": "Mensal",

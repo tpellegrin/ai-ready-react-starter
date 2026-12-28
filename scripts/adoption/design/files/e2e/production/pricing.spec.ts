@@ -3,11 +3,12 @@ import type { Page } from '@playwright/test';
 import {
   currentAppPath,
   expect,
+  expectFitsSmallScreen,
   expectNoA11yViolations,
-  fakeSessionApi,
   gotoApp,
   test,
 } from '../fixtures';
+import { fakeSessionApi } from '../session';
 
 /**
  * The public Pricing page built from the high-fidelity exports in
@@ -24,7 +25,7 @@ test.use({
 const plan = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Plans' }).getByRole('article', { name });
 
-test('guests see the three plans', async ({ page }) => {
+test('everyone sees the three plans', async ({ page }) => {
   await fakeSessionApi(page);
   await gotoApp(page, '/pricing');
 
@@ -43,6 +44,16 @@ test('guests see the three plans', async ({ page }) => {
     plan(page, 'Business').getByRole('link', { name: 'Contact sales' }),
   ).toHaveAttribute('href', 'mailto:sales@ledgerly.example');
   await expectNoA11yViolations(page);
+  await expectFitsSmallScreen(page);
+});
+
+test('people who are signed in can still open it', async ({ page }) => {
+  await fakeSessionApi(page, { signedIn: true });
+  await gotoApp(page, '/pricing');
+
+  await expect(plan(page, 'Team')).toBeVisible();
+  await page.getByRole('link', { name: 'Open the app' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dashboard');
 });
 
 test('the billing period changes from the keyboard', async ({ page }) => {
@@ -68,10 +79,10 @@ test('starting a plan leads to sign-in', async ({ page }) => {
   await gotoApp(page, '/pricing');
 
   await plan(page, 'Team')
-    .getByRole('button', { name: 'Start free trial' })
+    .getByRole('link', { name: 'Start free trial' })
     .click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Sign In' }),
+    page.getByRole('heading', { level: 1, name: 'Sign in' }),
   ).toBeVisible();
   expect(currentAppPath(page)).toBe('/sign-in');
 });

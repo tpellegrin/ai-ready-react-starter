@@ -1,0 +1,782 @@
+{
+  "schemaVersion": 1,
+  "task": "website",
+  "title": "Trama: website of a workshop that weaves chair seats",
+  "request": {
+    "summary": "A small workshop weaves new cane seats into old chairs. People should see that their broken chair can be saved, understand how it is done, know roughly what it costs, and write to us.",
+    "requirements": [
+      {
+        "id": "save-the-chair",
+        "text": "People see at once that a broken cane chair can be saved."
+      },
+      {
+        "id": "which-kind",
+        "text": "They can tell which kind of seat they have, and what each costs."
+      },
+      {
+        "id": "how-it-is-done",
+        "text": "A second page shows how a seat is woven."
+      },
+      {
+        "id": "clear-action",
+        "text": "They can write to the workshop without an account."
+      },
+      {
+        "id": "no-backend",
+        "text": "Everything works without a server."
+      }
+    ]
+  },
+  "brief": {
+    "audience": "Owners of an old chair whose cane seat has given way, often on a phone, standing next to it. They know the chair, not the craft, and half expect to throw it away.",
+    "task": "Understand that it can be rewoven and roughly what that costs, then write to the workshop.",
+    "content": "1. A seat that somebody sat through. 2. How to tell a hand-woven seat from a pressed one, with both prices. 3. What ruins a seat. 4. How a price comes about: count the holes. The craft itself has its own page.",
+    "direction": "Sturdy, plain-spoken, a little funny. Not a furniture shop, not a nostalgic craft fair: no cream paper, no script letters, no wood texture.",
+    "type": "One Clarendon, Besley, for everything: the letters are as solid as joinery. Weight 800 and up to 160 px for what is shouted, 400 at 17 px for what is explained. Nothing in between competes.",
+    "layout": "Bands from edge to edge: pink, white, green, pink. Text lines up on the left at 80 rem; the seat breaks out of the page on purpose, right at the start and left at the end. Running text stays below 38 rem.",
+    "density": "One thought per screen on the way there; both questions and the answer on one screen where people act.",
+    "phone": "The seat moves below the words and is cut off by the band, so the first screen holds headline, action and the hole. The piece of cane beside the six steps stays, as a narrow strip.",
+    "states": "No loading or failure: nothing is fetched. The estimate has three: no number yet, a number that cannot be a seat, a price. Its place keeps its height. Headlines wrap to two lines in every language.",
+    "motion": "Nothing moves by itself. The drawings already tell the order of things; hover and focus answer the hand."
+  },
+  "references": [],
+  "screens": [
+    {
+      "id": "home",
+      "title": "Start page",
+      "route": {
+        "path": "/",
+        "group": "public",
+        "status": "existing"
+      },
+      "view": "Home",
+      "feature": null,
+      "states": [
+        {
+          "id": "content",
+          "kind": "content",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["save-the-chair"]
+        }
+      ],
+      "regions": [
+        {
+          "id": "opening",
+          "label": "Opening with the torn seat",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["save-the-chair", "clear-action"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Section",
+                "export": "Section"
+              },
+              {
+                "import": "components/Text",
+                "export": "Text"
+              },
+              {
+                "import": "components/Button",
+                "export": "ButtonLink"
+              },
+              {
+                "import": "components/LinkBase",
+                "export": "LinkBase"
+              }
+            ],
+            "wrapper": "the seat is drawn in views/public/common/Seat and leaves the band"
+          },
+          "locator": {
+            "role": "region",
+            "name": "Sat right through?"
+          }
+        },
+        {
+          "id": "kinds",
+          "label": "Two kinds of seat",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["which-kind"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Section",
+                "export": "Section"
+              },
+              {
+                "import": "components/Text",
+                "export": "Text"
+              }
+            ],
+            "wrapper": "two equal columns, one on a phone"
+          },
+          "locator": {
+            "role": "region",
+            "name": "Turn the chair over"
+          }
+        },
+        {
+          "id": "warnings",
+          "label": "What ruins a seat",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["save-the-chair"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Section",
+                "export": "Section"
+              },
+              {
+                "import": "components/Text",
+                "export": "Text"
+              }
+            ],
+            "wrapper": "a list of large words"
+          },
+          "locator": {
+            "role": "region",
+            "name": "Three ways to ruin a cane seat"
+          }
+        },
+        {
+          "id": "closing",
+          "label": "Count the holes",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["clear-action"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Section",
+                "export": "Section"
+              },
+              {
+                "import": "components/Text",
+                "export": "Text"
+              },
+              {
+                "import": "components/Button",
+                "export": "ButtonLink"
+              }
+            ],
+            "wrapper": "the same seat, whole and numbered"
+          },
+          "locator": {
+            "role": "region",
+            "name": "Count the holes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "weaving",
+      "title": "How a seat is woven",
+      "route": {
+        "path": "/how-it-is-woven",
+        "group": "public",
+        "status": "existing"
+      },
+      "view": "Weaving",
+      "feature": null,
+      "states": [
+        {
+          "id": "content",
+          "kind": "content",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["how-it-is-done"]
+        }
+      ],
+      "regions": [
+        {
+          "id": "steps",
+          "label": "Six steps beside one piece of cane",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["how-it-is-done"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Text",
+                "export": "Text"
+              }
+            ],
+            "wrapper": "an ordered list with equal rows beside one drawing"
+          },
+          "locator": {
+            "text": "One strand from every hole at the back to the one facing it. Still a little loose: the next layers take up the slack."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "title": "What it costs",
+      "route": {
+        "path": "/ask",
+        "group": "public",
+        "status": "existing"
+      },
+      "view": "Ask",
+      "feature": null,
+      "states": [
+        {
+          "id": "open",
+          "kind": "content",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["clear-action"],
+          "notes": "No number yet."
+        },
+        {
+          "id": "estimated",
+          "kind": "success",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["which-kind"]
+        },
+        {
+          "id": "odd",
+          "kind": "validation",
+          "basis": "inferred",
+          "references": [],
+          "requirements": [],
+          "notes": "A number that cannot be a seat: said after leaving the field, never while typing."
+        }
+      ],
+      "regions": [
+        {
+          "id": "kind",
+          "label": "How the cane is held",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["which-kind"],
+          "component": {
+            "use": "existing",
+            "import": "components/Form/RadioGroup",
+            "export": "RadioGroup"
+          },
+          "locator": {
+            "role": "radiogroup",
+            "name": "How is the cane held?"
+          }
+        },
+        {
+          "id": "holes",
+          "label": "Number of holes",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["which-kind"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Form/Field",
+                "export": "Field"
+              },
+              {
+                "import": "components/Form/Input",
+                "export": "Input"
+              }
+            ]
+          },
+          "locator": {
+            "role": "textbox",
+            "name": "How many holes?"
+          }
+        },
+        {
+          "id": "estimate",
+          "label": "The estimate",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["which-kind"],
+          "component": {
+            "use": "composition",
+            "parts": [
+              {
+                "import": "components/Text",
+                "export": "Text"
+              }
+            ],
+            "wrapper": "an <output>, so the price is announced"
+          },
+          "locator": {
+            "role": "status"
+          }
+        },
+        {
+          "id": "write",
+          "label": "Write to the workshop",
+          "basis": "requirement",
+          "references": [],
+          "requirements": ["clear-action", "no-backend"],
+          "component": {
+            "use": "existing",
+            "import": "components/Button",
+            "export": "ButtonLink"
+          },
+          "locator": {
+            "role": "link",
+            "name": "Write to us"
+          }
+        }
+      ]
+    }
+  ],
+  "flows": [],
+  "interactions": [
+    {
+      "id": "estimate-follows",
+      "screen": "ask",
+      "region": "estimate",
+      "trigger": "Choosing a kind or typing a number",
+      "result": "The estimate changes at once and is announced; the prepared e-mail changes with it.",
+      "keyboard": "Arrow keys choose, Tab reaches number and link.",
+      "basis": "requirement",
+      "references": [],
+      "requirements": ["which-kind"]
+    },
+    {
+      "id": "write",
+      "screen": "ask",
+      "region": "write",
+      "trigger": "Following \"Write to us\"",
+      "result": "The mail program opens with subject and answers filled in; the address is also written out for those without one.",
+      "basis": "inferred",
+      "references": [],
+      "requirements": [],
+      "notes": "The only real way to write without a server."
+    }
+  ],
+  "responsive": [
+    {
+      "id": "home-phone",
+      "screen": "home",
+      "region": "opening",
+      "when": "below 767 px",
+      "behavior": "The seat follows the words and is cut off by the band; both seats keep their numbers and holes legible.",
+      "basis": "inferred",
+      "references": [],
+      "requirements": [],
+      "notes": "The hole has to be on the first screen of a phone."
+    },
+    {
+      "id": "weaving-phone",
+      "screen": "weaving",
+      "region": "steps",
+      "when": "below 767 px",
+      "behavior": "The cane becomes a strip of one cell beside the text.",
+      "basis": "inferred",
+      "references": [],
+      "requirements": [],
+      "notes": "Stacked, drawing and step would lose each other."
+    },
+    {
+      "id": "ask-phone",
+      "screen": "ask",
+      "when": "below 960 px",
+      "behavior": "The drawing goes: the questions come first.",
+      "basis": "inferred",
+      "references": [],
+      "requirements": [],
+      "notes": "It repeats what the options say."
+    }
+  ],
+  "questions": [],
+  "assumptions": [
+    {
+      "id": "prices",
+      "text": "R$ 4.50 a hole and R$ 260 a pressed seat, shown in reais in every language: one workshop, one currency.",
+      "basis": "inferred",
+      "about": ["which-kind"]
+    },
+    {
+      "id": "invented-workshop",
+      "text": "The workshop is invented for this example. Its address ends in .example, which nobody can own, and there are no customers quoted.",
+      "basis": "inferred",
+      "about": []
+    }
+  ],
+  "deviations": [],
+  "acceptance": [
+    {
+      "id": "journey",
+      "text": "From the start page to a price and a prepared e-mail, with every other request blocked.",
+      "verify": "e2e",
+      "where": "e2e/production/site.spec.ts"
+    },
+    {
+      "id": "narrow",
+      "text": "No page scrolls sideways at 320 px, in three languages.",
+      "verify": "e2e",
+      "where": "e2e/production/site.spec.ts"
+    },
+    {
+      "id": "looked-at",
+      "text": "Every capture was looked at: overlaps, wrapping, empty space, focus.",
+      "verify": "review"
+    }
+  ],
+  "captures": [
+    {
+      "id": "home-desktop",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ],
+      "extent": "scroll"
+    },
+    {
+      "id": "home-wide",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ]
+    },
+    {
+      "id": "home-tablet",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ],
+      "extent": "scroll"
+    },
+    {
+      "id": "home-phone",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ],
+      "extent": "scroll",
+      "mobile": true,
+      "deviceScaleFactor": 2,
+      "browser": "webkit"
+    },
+    {
+      "id": "home-phone-pt",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ],
+      "extent": "scroll",
+      "mobile": true,
+      "deviceScaleFactor": 2,
+      "locale": "pt-BR"
+    },
+    {
+      "id": "home-desktop-es",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ],
+      "locale": "es-ES"
+    },
+    {
+      "id": "home-pseudo",
+      "screen": "home",
+      "state": "content",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Sat right through?"
+        }
+      ],
+      "locale": "pseudo",
+      "extent": "scroll"
+    },
+    {
+      "id": "weaving-desktop",
+      "screen": "weaving",
+      "state": "content",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Six layers, strand by strand"
+        }
+      ],
+      "extent": "scroll"
+    },
+    {
+      "id": "weaving-phone-pt",
+      "screen": "weaving",
+      "state": "content",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Six layers, strand by strand"
+        }
+      ],
+      "extent": "scroll",
+      "mobile": true,
+      "deviceScaleFactor": 2,
+      "locale": "pt-BR",
+      "browser": "webkit"
+    },
+    {
+      "id": "weaving-narrow",
+      "screen": "weaving",
+      "state": "content",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "Six layers, strand by strand"
+        }
+      ],
+      "locale": "pseudo",
+      "extent": "scroll"
+    },
+    {
+      "id": "ask-desktop",
+      "screen": "ask",
+      "state": "estimated",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "What will it cost?"
+        }
+      ],
+      "steps": [
+        {
+          "action": "fill",
+          "target": {
+            "role": "textbox",
+            "name": "How many holes?"
+          },
+          "value": "84"
+        },
+        {
+          "action": "press",
+          "key": "Tab"
+        }
+      ]
+    },
+    {
+      "id": "ask-tablet",
+      "screen": "ask",
+      "state": "open",
+      "viewport": {
+        "width": 834,
+        "height": 1112
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "What will it cost?"
+        }
+      ]
+    },
+    {
+      "id": "ask-phone-odd",
+      "screen": "ask",
+      "state": "odd",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ready": [
+        {
+          "role": "heading",
+          "level": 1,
+          "name": "What will it cost?"
+        }
+      ],
+      "mobile": true,
+      "deviceScaleFactor": 2,
+      "browser": "webkit",
+      "extent": "scroll",
+      "steps": [
+        {
+          "action": "fill",
+          "target": {
+            "role": "textbox",
+            "name": "How many holes?"
+          },
+          "value": "7"
+        },
+        {
+          "action": "press",
+          "key": "Tab"
+        }
+      ]
+    }
+  ],
+  "review": {
+    "rounds": [
+      {
+        "id": "composition",
+        "focus": "Composition and content, on pictures of the running page",
+        "before": "first-look",
+        "after": "run-1",
+        "kept": true,
+        "findings": [
+          {
+            "id": "f-question-mark",
+            "capture": "home-desktop",
+            "region": "opening",
+            "observed": "The question mark of the headline nearly touches the drawn seat.",
+            "change": "The drawing sits further out and lower, and the opening is never taller than the window is wide.",
+            "status": "fixed"
+          },
+          {
+            "id": "f-layers",
+            "capture": "weaving-desktop",
+            "region": "steps",
+            "observed": "The drawing of the weave starts again in every step, so it reads as six pictures instead of one seat that grows.",
+            "change": "One long drawing that gains a layer with every step; the strands run on.",
+            "status": "fixed"
+          },
+          {
+            "id": "f-empty-half",
+            "capture": "ask-desktop",
+            "region": "kind",
+            "observed": "Beside the questions, half of the page is empty.",
+            "change": "The kind of seat that is chosen is drawn there, to compare with one's own chair.",
+            "status": "fixed"
+          },
+          {
+            "id": "f-first-line",
+            "capture": "ask-desktop",
+            "region": "kind",
+            "observed": "In this brand's larger type the radio buttons sit above the middle of their line, and the footer cuts off the longer names of languages.",
+            "change": "Both corrected in the shared components, for every type scale.",
+            "status": "fixed"
+          }
+        ]
+      },
+      {
+        "id": "browsers",
+        "focus": "Browsers, languages and states",
+        "before": "run-2",
+        "after": "latest",
+        "kept": true,
+        "findings": [
+          {
+            "id": "f-safari-radios",
+            "capture": "ask-phone-odd",
+            "region": "kind",
+            "observed": "Safari's own radio buttons are pale grey and hardly visible.",
+            "change": "Radio buttons and checkboxes are drawn in the brand's colors, in every browser, by the shared components.",
+            "status": "fixed"
+          },
+          {
+            "id": "f-error-frame",
+            "capture": "ask-phone-odd",
+            "region": "holes",
+            "observed": "Only the text under the field says that the number is wrong; the field looks like the others.",
+            "change": "A field with an error has a frame in the error color, in the shared components.",
+            "status": "fixed"
+          },
+          {
+            "id": "f-pseudo",
+            "capture": "home-pseudo",
+            "region": "opening",
+            "observed": "At 1024 px, with texts a third longer, the headline breaks inside words. Nothing overlaps or is cut off, and no real language is that long.",
+            "status": "accepted"
+          },
+          {
+            "id": "f-narrow",
+            "capture": "weaving-narrow",
+            "region": "steps",
+            "observed": "On a screen of 320 px, with texts a third longer, the steps are wider than the page, which cuts off their right edge.",
+            "change": "The column of the steps no longer grows with its longest word; the word breaks.",
+            "status": "fixed"
+          }
+        ]
+      }
+    ],
+    "best": "latest",
+    "remaining": [],
+    "human": {
+      "status": "not-reviewed"
+    }
+  }
+}

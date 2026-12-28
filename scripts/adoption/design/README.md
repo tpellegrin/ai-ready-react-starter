@@ -32,15 +32,12 @@ not how well an agent reads unfamiliar images.
 
 ## Evidence index
 
-From the runs on the agent's machine (Chromium 156, macOS); every CI run
-of the `design` scenario uploads its own reports as the `design-evidence`
-artifact. Every image is a screenshot at the scenario's requested viewport,
-except one marked below: the "after" images were taken again from the
-final code by `pnpm adopt:check --scenario design` once captures stopped
-resizing the viewport (the first version grew it to the content height,
-which changes `vh` units and height media queries). Mechanical results come from `pnpm design capture`; observations
-are the agent's, recorded in each plan's `review`; no person has reviewed
-the designs (`review.human`: not-reviewed).
+From the runs on the agent's machine (Chromium, macOS); every CI run of the
+`design` scenario uploads its own reports as the `adoption-design` artifact.
+The "after" images are from the last run below, each at the viewport its
+capture asks for. Mechanical results come from `pnpm design capture`;
+observations are the agent's, recorded in each plan's `review`; no person has
+reviewed the designs (`review.human`: not-reviewed).
 
 Runs, in order, for both tasks:
 
@@ -54,8 +51,11 @@ Runs, in order, for both tasks:
 2. `remeasured` (pricing: `remeasured-2`, after the third tooling fix):
    the same pages, all mechanical checks passing.
 3. `round-1` (content and major layout) and `round-2` (spacing and
-   details): the corrections below; `round-2` is the best verified run for
-   both.
+   details): the corrections below.
+4. `adoption-check`, for release 1.0.0-rc.2: the shared components had
+   changed, so both pages were compared with their references again. That
+   also showed two differences the first rounds had overlooked. It is the best
+   verified run for both, and what the scenario repeats every time.
 
 ### Expenses (sketch)
 
@@ -65,24 +65,26 @@ Runs, in order, for both tasks:
 | 1     | phone: summary tiles wrap two plus one; the plan assumes one per row                       | one column on phones, three above                 |
 | 2     | the status filter is a short pill without a chevron; the sketch shows a regular select     | default control size                              |
 | 2     | the empty Amount field shows nothing; the sketch shows "$"                                 | formatted placeholder `$0.00`                     |
+| 3     | the add button is beside the intro; the sketch has it on the row of the heading            | `PageHeader`, which has a place for actions       |
+| 3     | only the text under an empty field is red; the sketch draws the field in red, too          | a frame in the error color, in every shared field |
+| 3     | tiles and rows are grey areas; the sketch outlines them                                    | white cards with a fine line, in every `CardBase` |
 
-Before and after round 1, desktop:
+Before round 1 and after round 3, desktop:
 ![Expenses before round 1](evidence/expense-desktop-before.png)
-![Expenses after round 2](evidence/expense-desktop-after.png)
+![Expenses after round 3](evidence/expense-desktop-after.png)
 
 Phone (assumed layout, no reference), 390×844 at scale 2: the first and
-last of two screenshots of the layout's content area (scrolled 0 and
-89 px), then the dialog after Save with empty fields (compared with the
-second sketch):
-![Expenses on a phone after round 2](evidence/expense-mobile-after.png)
-![Expenses on a phone after round 2, scrolled to the end](evidence/expense-mobile-after-end.png)
+last screenshot of the layout's content area, then the dialog after Save
+with empty fields (compared with the second sketch):
+![Expenses on a phone after round 3](evidence/expense-mobile-after.png)
+![Expenses on a phone after round 3, scrolled to the end](evidence/expense-mobile-after-end.png)
 ![Add expense dialog with validation errors](evidence/expense-validation-after.png)
 
-Documented deviations: the add button sits on the intro row (the page
-shell renders the heading), the sticky note's "hardcode the totals" is not
+Documented deviations: the sticky note's "hardcode the totals" is not
 followed, error messages are the shared ones, dates follow the locale.
-Remaining: more space under the heading than sketched (page shell), larger
-type in the medium Select, rows ~8 px taller.
+Remaining: the column is wider and starts at the page's left edge like every
+signed-in page (the sketch centers it), larger type in the medium Select, rows
+~13 px taller.
 
 ### Pricing (high-fidelity)
 
@@ -90,21 +92,23 @@ type in the medium Select, rows ~8 px taller.
 | ----- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | 1     | the lead ~40 px under the heading, plan names far above their descriptions (heading margins) | no heading margins in the hero and cards                                     |
 | 2     | after round 1 the plans start ~80 px higher than in the export                               | section spacing raised to the largest spacer; still ~55 px higher (accepted) |
+| 3     | "Contact sales" is a link that looks like plain text; the export has a third button          | `ButtonLink` for all three calls to action                                   |
+
+The first version of the page was for signed-out visitors only (`guest`), so
+signing in made it disappear. It is `public` now, like any pricing page.
 
 Before round 1, from the first tooling version, which grew the 1280×800
 viewport to 856 px (kept as recorded; not evidence of 1280×800):
 ![Pricing before round 1](evidence/pricing-desktop-before.png)
 
-After round 2 at 1280×800 (the last 12 px of content are in the run's
-second screenshot), and on a phone at 390×844, scale 2: the first and last
-of three screenshots (scrolled 0 and 794 of 1575 px; the one at 781 px is
-in the run):
-![Pricing after round 2](evidence/pricing-desktop-after.png)
-![Pricing on a phone after round 2](evidence/pricing-mobile-after.png)
-![Pricing on a phone after round 2, scrolled to the end](evidence/pricing-mobile-after-end.png)
+After round 3 at 1280×800, and on a phone at 390×844, scale 2: the first and
+last screenshot (the ones between are in the run):
+![Pricing after round 3](evidence/pricing-desktop-after.png)
+![Pricing on a phone after round 3](evidence/pricing-mobile-after.png)
+![Pricing on a phone after round 3, scrolled to the end](evidence/pricing-mobile-after-end.png)
 
 Documented deviations: radios instead of the segmented billing control,
-theme colors and type instead of the blue accent and Helvetica, "Contact
-sales" as an email link, a theme-colored brand mark. Remaining: the
+theme colors and type instead of the blue accent and Helvetica, a
+theme-colored brand mark. Remaining: the
 export's 36–48 px rhythm exceeds the largest spacer (32 px), pill-shaped
 buttons, a medium-weight heading.

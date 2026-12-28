@@ -1,0 +1,118 @@
+{
+  "public": {
+    "nav": {
+      "label": "Principal",
+      "weaving": "Como se trança",
+      "ask": "Pedir orçamento"
+    },
+    "common": {
+      "askForPrice": "Pedir orçamento"
+    },
+    "footer": {
+      "place": "{name}, uma oficina no Rio de Janeiro"
+    },
+    "home": {
+      "name": "Palhinha nova para cadeiras antigas",
+      "title": "Sentou e afundou?",
+      "intro": "Fique com a cadeira. Trançamos palhinha nova em cadeiras antigas, fio a fio, pelos mesmos furos da primeira.",
+      "seeHow": "Veja como se trança",
+      "kinds": {
+        "title": "Vire a cadeira",
+        "intro": "O jeito como a palhinha antiga está presa decide como entra a nova.",
+        "holes": {
+          "title": "Uma fileira de furos",
+          "text": "Esse assento foi trançado na própria cadeira, e o seu também será: seis camadas à mão, por todos os furos. Leva umas duas semanas.",
+          "price": "{price} por furo"
+        },
+        "groove": {
+          "title": "Um filete na canaleta",
+          "text": "Esse foi cortado de uma tela pronta e encaixado. Limpamos a canaleta e encaixamos uma tela nova, molhada, para secar bem esticada. Leva uns quatro dias.",
+          "price": "{price} por assento"
+        }
+      },
+      "warnings": {
+        "title": "Três jeitos de estragar a palhinha",
+        "kneel": {
+          "title": "Ajoelhar em cima",
+          "text": "A palhinha distribui o peso de quem senta. Um joelho ou um pé passa direto. Pegue um banquinho."
+        },
+        "dry": {
+          "title": "Deixar ressecar",
+          "text": "No sol forte ou perto do aquecedor, a palhinha fica quebradiça. De vez em quando, passe um pano úmido por baixo."
+        },
+        "varnish": {
+          "title": "Envernizar",
+          "text": "O verniz barra a umidade, e a palhinha precisa de um pouco. Deixe natural: ela doura sozinha."
+        }
+      },
+      "closing": {
+        "title": "Conte os furos",
+        "text": "Uma vez, a volta toda. O assento do desenho tem 48. O seu número é quase todo o preço."
+      }
+    },
+    "weaving": {
+      "title": "Seis camadas, fio a fio",
+      "intro": "A palhinha é a casca do ratã, uma palmeira trepadeira, cortada em tiras longas e posta de molho até dobrar sem quebrar. A ordem é esta.",
+      "steps": {
+        "1": {
+          "title": "De trás para a frente",
+          "text": "Um fio de cada furo de trás até o furo em frente. Ainda meio frouxo: as próximas camadas esticam."
+        },
+        "2": {
+          "title": "De um lado ao outro",
+          "text": "Por cima da primeira camada. Ainda não há trama nenhuma."
+        },
+        "3": {
+          "title": "De trás para a frente, outra vez",
+          "text": "Pelos mesmos furos, ao lado dos primeiros fios e por cima da segunda camada."
+        },
+        "4": {
+          "title": "Agora sim, a trama",
+          "text": "De um lado ao outro, por cima de um fio e por baixo do seguinte. Daqui em diante o assento se segura sozinho."
+        },
+        "5": {
+          "title": "Uma diagonal",
+          "text": "Por baixo dos pares que vêm de trás, por cima dos que cruzam. Corta dois cantos de cada quadrado."
+        },
+        "6": {
+          "title": "A outra diagonal",
+          "text": "Ao contrário: por cima e por baixo. Somem os dois últimos cantos e aparecem os furos de oito lados que todo mundo conhece."
+        }
+      },
+      "closing": {
+        "title": "Depois, secar",
+        "text": "Uma tira mais larga cobre os furos, a volta toda. Durante a noite a palhinha estica e, de manhã, o assento soa como um tambor."
+      }
+    },
+    "ask": {
+      "title": "Quanto vai custar?",
+      "intro": "Duas perguntas já dão uma boa ideia. Depois escreva para nós, se puder com uma foto da parte de baixo.",
+      "kind": {
+        "legend": "Como a palhinha está presa?",
+        "holes": "Por uma fileira de furos",
+        "groove": "Por um filete na canaleta",
+        "unsure": "Não sei dizer"
+      },
+      "holes": {
+        "label": "Quantos furos?",
+        "hint": "A volta toda, cada um uma vez.",
+        "odd": "Trançamos assentos de {least} a {most} furos. Conte de novo ou escreva para nós sobre o seu."
+      },
+      "estimate": {
+        "label": "Estimativa",
+        "holes": "para trançar à mão. Se a estrutura precisar de conserto, avisamos antes de começar.",
+        "groove": "por uma tela nova na mesma canaleta. Se a estrutura precisar de conserto, avisamos antes de começar.",
+        "open": "Digite o número de furos e o valor aparece aqui.",
+        "unsure": "Mande uma foto da parte de baixo e nós dizemos."
+      },
+      "write": "Escrever para nós",
+      "writeHint": "Abre o seu programa de e-mail com as respostas preenchidas. O endereço é {mail}.",
+      "mail": {
+        "subject": "Palhinha nova para a minha cadeira",
+        "greeting": "Olá,",
+        "request": "minha cadeira precisa de palhinha nova.",
+        "photo": "Vai junto uma foto da parte de baixo."
+      }
+    }
+  }
+}

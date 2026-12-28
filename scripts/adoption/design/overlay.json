@@ -5,7 +5,7 @@
     ["component", "ExpenseSummary", "--feature", "expenses"],
     ["component", "AddExpenseDialog", "--feature", "expenses", "--logic"],
     ["view", "Expenses", "--group", "user", "--feature", "expenses", "--nav"],
-    ["view", "Pricing", "--group", "guest"]
+    ["view", "Pricing", "--group", "public"]
   ],
   "replace": {
     "src/features/expenses/api.ts": "e43a6b96ed0c5e23e3d3d5866a7d09caa03dea60395b16ce99ac04a31eb90248",
@@ -24,9 +24,9 @@
     "src/features/expenses/mocks/handlers.ts": "2afa0cd56dd7e1e8fe7acd99525cff05c24e4858134c3ca23ed4bff457861931",
     "src/features/expenses/model.ts": "08a6fd425e038baddd8ea2ee82a9f7bbc90e0806300da074671f12207c3ffb1a",
     "src/features/expenses/queries.ts": "8d02021c96c3196c90df88b54575cd7f7e67450ac55f2843bb79165f1b759cfc",
-    "src/views/guest/Pricing/Pricing.test.tsx": "b7ada1923639cc785114f7bfe7d782046b1d06d494c7162fdfde79c0d5373d8e",
-    "src/views/guest/Pricing/index.tsx": "b372eb6869503f824337a8e0340c2b63ad2ff04ccfb300fc75fc457e44d4298e",
-    "src/views/guest/Pricing/styles.ts": "4ae2a9246ef043f0c36de9828e99dbb9d619448e0c1699a19795ce8137b66c9d",
+    "src/views/public/Pricing/Pricing.test.tsx": "7a5a442b400ea037a093b4b753d1f308b8daaf54fe758afa85958f3dbc6d30f9",
+    "src/views/public/Pricing/index.tsx": "b157fc03549db11dacea39fad55f5ccff1f3ab962c60324254004854cbc0ccfc",
+    "src/views/public/Pricing/styles.ts": "ad4fb7e6d61a21382fcb5591d6499985a17a3db87c16150e620c3384ec2ac589",
     "src/views/user/Expenses/index.tsx": "a262e52670c443c8929aeab89ba867a10e09f898f442c2664c191a5edcf13ce9"
   },
   "remove": {
@@ -49,11 +49,7 @@
     "expenses.list.emptyTitle": "Nothing here yet",
     "expenses.list.emptyDescription": "Items you add will appear here.",
     "user.expenses.intro": "What people can do on the expenses page.",
-    "guest.pricing.title": "Pricing",
-    "guest.pricing.intro": "What people can do on the pricing page."
-  },
-  "lazyModules": [
-    "src/views/user/Expenses/index.tsx",
-    "src/views/guest/Pricing/index.tsx"
-  ]
+    "public.pricing.title": "Pricing",
+    "public.pricing.intro": "What people can do on the pricing page."
+  }
 }

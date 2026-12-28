@@ -1,0 +1,118 @@
+{
+  "public": {
+    "nav": {
+      "label": "Principal",
+      "weaving": "Cómo se teje",
+      "ask": "Pedir presupuesto"
+    },
+    "common": {
+      "askForPrice": "Pedir presupuesto"
+    },
+    "footer": {
+      "place": "{name}, un taller en Río de Janeiro"
+    },
+    "home": {
+      "name": "Rejilla nueva para sillas antiguas",
+      "title": "¿Asiento roto?",
+      "intro": "No tires la silla. Tejemos rejilla nueva en sillas antiguas, hebra a hebra, por los mismos agujeros de la primera.",
+      "seeHow": "Mira cómo se teje",
+      "kinds": {
+        "title": "Dale la vuelta",
+        "intro": "Cómo estaba sujeta la rejilla antigua decide cómo ponemos la nueva.",
+        "holes": {
+          "title": "Una hilera de agujeros",
+          "text": "Ese asiento se tejió sobre la propia silla, y así haremos el tuyo: seis capas a mano, por cada agujero. Tardamos unas dos semanas.",
+          "price": "{price} por agujero"
+        },
+        "groove": {
+          "title": "Un junco en una ranura",
+          "text": "Este se cortó de una rejilla en rollo y se encajó. Limpiamos la ranura y encajamos rejilla nueva, mojada, para que al secar quede tensa. Tardamos unos cuatro días.",
+          "price": "{price} por asiento"
+        }
+      },
+      "warnings": {
+        "title": "Tres maneras de estropear la rejilla",
+        "kneel": {
+          "title": "Arrodillarse",
+          "text": "La rejilla reparte el peso de quien se sienta. Una rodilla o un pie la atraviesa. Mejor un taburete."
+        },
+        "dry": {
+          "title": "Dejarla secar",
+          "text": "A pleno sol o junto a un radiador, la rejilla se vuelve quebradiza. De vez en cuando, pasa un paño húmedo por debajo."
+        },
+        "varnish": {
+          "title": "Barnizarla",
+          "text": "El barniz no deja pasar la humedad, y la rejilla necesita un poco. Déjala al natural: se dora sola."
+        }
+      },
+      "closing": {
+        "title": "Cuenta los agujeros",
+        "text": "Una vez, toda la vuelta. El asiento del dibujo tiene 48. Tu número es casi todo el precio."
+      }
+    },
+    "weaving": {
+      "title": "Seis capas, hebra a hebra",
+      "intro": "La rejilla es la corteza del ratán, una palma trepadora, cortada en tiras largas y puesta en remojo hasta que se dobla sin romperse. El orden es este.",
+      "steps": {
+        "1": {
+          "title": "De atrás hacia delante",
+          "text": "Una hebra de cada agujero de atrás al que tiene enfrente. Aún algo floja: las capas siguientes la tensan."
+        },
+        "2": {
+          "title": "De lado a lado",
+          "text": "Por encima de la primera capa. Todavía no hay nada tejido."
+        },
+        "3": {
+          "title": "Otra vez hacia delante",
+          "text": "Por los mismos agujeros, junto a las primeras hebras y por encima de la segunda capa."
+        },
+        "4": {
+          "title": "Ahora sí, el tejido",
+          "text": "De lado a lado, por encima de una hebra y por debajo de la siguiente. A partir de aquí el asiento se sostiene solo."
+        },
+        "5": {
+          "title": "Una diagonal",
+          "text": "Por debajo de los pares que vienen de atrás y por encima de los que cruzan. Quita dos esquinas a cada cuadrado."
+        },
+        "6": {
+          "title": "La otra diagonal",
+          "text": "Al revés: por encima y por debajo. Desaparecen las dos últimas esquinas y quedan los huecos de ocho lados que todos conocemos."
+        }
+      },
+      "closing": {
+        "title": "Después, a secar",
+        "text": "Una tira más ancha cubre los agujeros, todo alrededor. Durante la noche la rejilla se tensa y, por la mañana, el asiento suena como un tambor."
+      }
+    },
+    "ask": {
+      "title": "¿Cuánto costará?",
+      "intro": "Con dos preguntas te haces una idea. Después escríbenos, si puedes con una foto de la parte de abajo.",
+      "kind": {
+        "legend": "¿Cómo está sujeta la rejilla?",
+        "holes": "Por una hilera de agujeros",
+        "groove": "Por un junco en una ranura",
+        "unsure": "No lo sé"
+      },
+      "holes": {
+        "label": "¿Cuántos agujeros?",
+        "hint": "Toda la vuelta, cada uno una vez.",
+        "odd": "Tejemos asientos de {least} a {most} agujeros. Cuenta otra vez o escríbenos sobre el tuyo."
+      },
+      "estimate": {
+        "label": "Estimación",
+        "holes": "por tejerla a mano. Si el marco necesita un arreglo, te avisamos antes de empezar.",
+        "groove": "por una rejilla nueva en la misma ranura. Si el marco necesita un arreglo, te avisamos antes de empezar.",
+        "open": "Escribe el número de agujeros y lo verás aquí.",
+        "unsure": "Mándanos una foto de la parte de abajo y te lo decimos."
+      },
+      "write": "Escríbenos",
+      "writeHint": "Abre tu programa de correo con las respuestas ya escritas. La dirección es {mail}.",
+      "mail": {
+        "subject": "Rejilla nueva para mi silla",
+        "greeting": "Hola:",
+        "request": "mi silla necesita rejilla nueva.",
+        "photo": "Adjunto una foto de la parte de abajo."
+      }
+    }
+  }
+}

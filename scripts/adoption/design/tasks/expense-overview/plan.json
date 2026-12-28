@@ -140,8 +140,8 @@
           },
           "component": {
             "use": "existing",
-            "import": "views/user/common/UserPageLayout",
-            "export": "UserPageLayout"
+            "import": "components/PageHeader",
+            "export": "PageHeader"
           },
           "locator": {
             "role": "heading",
@@ -177,8 +177,8 @@
           },
           "component": {
             "use": "existing",
-            "import": "components/Text",
-            "export": "Text"
+            "import": "components/PageHeader",
+            "export": "PageHeader"
           },
           "locator": {
             "text": "Track and approve what the team spends."
@@ -463,9 +463,9 @@
       "id": "narrow",
       "screen": "expenses",
       "when": "narrow viewports (phones)",
-      "behavior": "Everything stacks in one column: summary tiles one per row, the Add expense button under the intro, rows wrap amount and status under the description.",
+      "behavior": "Everything stacks in one column, with the Add expense button still beside the heading and the summary tiles one per row; a row keeps amount and status at its end. The navigation, the language and Sign out fold into the header's Menu button.",
       "basis": "inferred",
-      "notes": "No mobile reference was provided; this follows the page shell, which already wraps on narrow screens."
+      "notes": "No mobile reference was provided; this follows the page shell."
     }
   ],
   "questions": [
@@ -504,15 +504,6 @@
     }
   ],
   "deviations": [
-    {
-      "id": "d-add-position",
-      "screen": "expenses",
-      "region": "add",
-      "reference": "overview",
-      "observed": "the Add expense button on the heading row, to the right of \"Expenses\"",
-      "implemented": "the button on the intro row, under the heading and aligned to the end",
-      "reason": "architecture"
-    },
     {
       "id": "d-sticky-note",
       "screen": "expenses",
@@ -707,6 +698,7 @@
           "name": "Expenses"
         }
       ],
+      "hidden": ["navigation"],
       "regression": true
     },
     {
@@ -884,15 +876,48 @@
             "status": "fixed"
           }
         ]
+      },
+      {
+        "id": "round-3",
+        "focus": "A third round, months later: the shared components had changed, and the first two rounds had overlooked something",
+        "before": "round-2",
+        "after": "adoption-check",
+        "kept": true,
+        "findings": [
+          {
+            "id": "f-add-row",
+            "capture": "desktop-content",
+            "region": "add",
+            "observed": "The add button sits beside the intro; in the sketch it is on the row of the heading.",
+            "change": "The page uses PageHeader, which has a place for actions there (Expenses/index.tsx).",
+            "status": "fixed"
+          },
+          {
+            "id": "f-error-frames",
+            "capture": "desktop-validation",
+            "region": "amount-field",
+            "observed": "The sketch draws the empty fields in red; in the render only the text below them does.",
+            "change": "Overlooked in round 2. Every field with an error now has a frame in the error color (the shared form components).",
+            "status": "fixed"
+          },
+          {
+            "id": "f-grey-cards",
+            "capture": "desktop-content",
+            "region": "list",
+            "observed": "Tiles and rows are grey areas, which look disabled; the sketch outlines them.",
+            "change": "Cards are white with a fine line (the shared CardBase).",
+            "status": "fixed"
+          }
+        ]
       }
     ],
-    "best": "round-2",
+    "best": "adoption-check",
     "remaining": [
       {
-        "id": "r-title-gap",
+        "id": "r-column",
         "capture": "desktop-content",
-        "region": "title",
-        "text": "More space between the heading and the intro than in the sketch: the signed-in page shell's spacing and heading margins (UserPageLayout), not changed for one page."
+        "region": "list",
+        "text": "The column is 768 px wide and starts at the left edge of the page, in line with the header, like all signed-in pages; the sketch centers one of 600 px."
       },
       {
         "id": "r-select-type",
@@ -904,7 +929,7 @@
         "id": "r-row-height",
         "capture": "desktop-content",
         "region": "list",
-        "text": "Rows are about 80 px tall at 600 px wide; the sketch's are about 72 px (CardBase padding)."
+        "text": "Rows are about 85 px tall; the sketch's are about 72 px (CardBase padding)."
       }
     ],
     "human": {

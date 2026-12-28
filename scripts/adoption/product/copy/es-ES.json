@@ -1,12 +1,80 @@
 {
+  "user": {
+    "invoices": {
+      "title": "Facturas"
+    },
+    "nav": {
+      "invoices": "Facturas"
+    }
+  },
   "invoices": {
-    "form": {
-      "title": "Nueva factura",
+    "title": "Facturas",
+    "fields": {
+      "number": "Factura",
       "customer": "Cliente",
+      "subject": "Concepto",
+      "issuedOn": "Emisión",
+      "dueOn": "Vencimiento",
+      "status": "Estado",
       "amount": "Importe",
-      "submit": "Crear factura",
-      "submitting": "Creando…",
-      "created": "Factura creada"
+      "updatedAt": "Último cambio",
+      "actions": "Acciones"
+    },
+    "status": {
+      "all": "Todas",
+      "draft": "Borrador",
+      "sent": "Enviada",
+      "overdue": "Vencida",
+      "paid": "Pagada"
+    },
+    "totals": {
+      "outstanding": "Pendiente de cobro",
+      "overdue": "Ya vencido",
+      "drafts": "Borradores por enviar"
+    },
+    "filters": {
+      "search": "Buscar facturas",
+      "clear": "Borrar búsqueda y filtros"
+    },
+    "actions": {
+      "create": "Nueva factura",
+      "edit": "Editar",
+      "editNamed": "Editar {name}",
+      "delete": "Eliminar",
+      "deleteNamed": "Eliminar {name}"
+    },
+    "list": {
+      "loading": "Cargando facturas…",
+      "total": "{count} en total",
+      "errorTitle": "No se ha podido cargar esta lista",
+      "emptyTitle": "Todavía no hay facturas",
+      "emptyDescription": "Crea la primera como borrador y envíala cuando esté lista.",
+      "noMatchesTitle": "Ninguna factura coincide",
+      "noMatchesDescription": "Busca por número, cliente o concepto, o borra los filtros para verlas todas."
+    },
+    "record": {
+      "title": "Detalles de la factura",
+      "loading": "Cargando los detalles…",
+      "errorTitle": "No se han podido cargar los detalles",
+      "missingTitle": "Esta factura no existe",
+      "missingDescription": "Puede que fuera un borrador eliminado, o que el enlace no esté completo."
+    },
+    "form": {
+      "createTitle": "Nueva factura",
+      "editTitle": "Editar factura"
+    },
+    "errors": {
+      "onHold": "Este cliente está bloqueado. Elige otro o pide a administración que lo desbloquee.",
+      "beforeIssue": "El vencimiento no puede ser anterior a la emisión."
+    },
+    "confirmDelete": {
+      "title": "¿Eliminar este borrador?",
+      "description": "{name} se eliminará para todos. Su número no se volverá a usar."
+    },
+    "feedback": {
+      "created": "Factura creada",
+      "updated": "Cambios guardados",
+      "deleted": "Factura eliminada"
     }
   }
 }
