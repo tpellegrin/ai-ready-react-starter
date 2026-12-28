@@ -17,7 +17,7 @@ import { I18nProvider } from 'i18n/provider';
 import { AuthProvider } from 'auth/AuthProvider';
 import { ApiError } from 'api/http';
 import { createFakeAuthAdapter, testUser } from 'test/auth';
-import { base } from 'styles/themes/base';
+import { brand } from 'styles/themes/brand';
 import { Welcome } from '../Welcome';
 import { Preferences } from '../Preferences';
 import { Complete } from '../Complete';
@@ -96,7 +96,7 @@ const makeWrapper =
     const client = createClient();
     return (
       <QueryClientProvider client={client}>
-        <ThemeProvider theme={base}>
+        <ThemeProvider theme={brand}>
           <I18nProvider>
             <AuthProvider adapter={adapter}>
               <NavigationProvider>

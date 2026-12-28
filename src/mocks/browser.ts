@@ -2,7 +2,7 @@ import { setupWorker } from 'msw/browser';
 
 import { basePath } from 'config';
 
-import { getUnhandledRequest } from './frames';
+import { getUnhandledRequest, isApiCall } from './frames';
 import { handlers } from './handlers';
 
 /**
@@ -17,12 +17,10 @@ export const startMockWorker = async () => {
       url: `${basePath}mockServiceWorker.js`,
       options: { scope: basePath },
     },
-    // Unknown /api calls are bugs worth seeing; assets and HMR pass through.
+    // Unknown API calls are bugs worth seeing; the rest passes through.
     onUnhandledFrame({ frame, defaults }) {
       const request = getUnhandledRequest(frame);
-      if (request && new URL(request.url).pathname.includes('/api/')) {
-        defaults.warn();
-      }
+      if (request && isApiCall(request.url)) defaults.warn();
     },
     quiet: true,
   });

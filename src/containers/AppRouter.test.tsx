@@ -1,22 +1,27 @@
 /** @vitest-environment jsdom */
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useLocation } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 import { ApiError } from 'api/http';
 import { useAuth } from 'auth/useAuth';
 import type { RouteTable } from 'containers/routing/types';
+import { RequireAuth } from 'guards/RequireAuth';
 import { renderApp } from 'test/app';
 import { createFakeAuthAdapter, testUser } from 'test/auth';
 import { runDetached } from 'utils/async';
 
+window.HTMLElement.prototype.scrollTo = vi.fn();
+
 /** Shows where the router is, so tests can assert the URL. */
-const Page = ({ name }: { name: string }) => {
+const Page = ({ name, children }: { name: string; children?: ReactNode }) => {
   const { pathname, search } = useLocation();
   return (
     <main>
       <h1>{name}</h1>
       <p data-testid="location">{`${pathname}${search}`}</p>
+      {children}
     </main>
   );
 };
@@ -52,7 +57,14 @@ const OnboardingPage = () => {
 
 const routes: RouteTable = {
   guest: [
-    { path: '/', element: <Page name="Guest home" /> },
+    {
+      path: '/',
+      element: (
+        <Page name="Guest home">
+          <Link to="/settings?tab=profile">Your profile</Link>
+        </Page>
+      ),
+    },
     { path: '/sign-in', Component: SignInPage },
   ],
   onboarding: [{ path: '/flow/onboarding/welcome', Component: OnboardingPage }],
@@ -96,6 +108,55 @@ describe('AppRouter', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings?tab=profile',
     );
+  });
+
+  it('says nothing about a missing page on the way to sign-in', async () => {
+    renderApp({ routes, initialPath: '/settings' });
+
+    // The address that led here is still fading out.
+    expect(await heading('Sign in page')).toBeInTheDocument();
+    expect(screen.queryByText('Page not found')).not.toBeInTheDocument();
+  });
+
+  it('guards one page of an open group, and comes back to it', async () => {
+    const user = userEvent.setup();
+    const drafts = (
+      <RequireAuth>
+        <Page name="Drafts" />
+      </RequireAuth>
+    );
+    const { router } = renderApp({
+      routes: {
+        ...routes,
+        guest: [...routes.guest, { path: '/drafts', element: drafts }],
+        user: [...routes.user, { path: '/drafts', element: drafts }],
+      },
+      initialPath: '/drafts?tab=old',
+    });
+
+    const button = await screen.findByRole('button', { name: 'Sign in' });
+    const { pathname, search } = router().state.location;
+    expect(pathname + search).toBe('/sign-in?returnTo=%2Fdrafts%3Ftab%3Dold');
+
+    await user.click(button);
+    expect(await heading('Drafts')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/drafts?tab=old');
+  });
+
+  it('leads to sign-in also when the page is asked for again meanwhile', async () => {
+    const { router } = renderApp({ routes });
+    await heading('Guest home');
+
+    let isAskedAgain = false;
+    router().subscribe(({ location }) => {
+      if (isAskedAgain || location.pathname !== '/sign-in') return;
+      isAskedAgain = true;
+      runDetached(router().navigate('/settings'));
+    });
+    await act(() => router().navigate('/settings'));
+
+    expect(await heading('Sign in page')).toBeInTheDocument();
+    expect(isAskedAgain).toBe(true);
   });
 
   it('sends a signed-in user from a guest-only path to home after sign-in', async () => {
@@ -188,6 +249,22 @@ describe('AppRouter', () => {
       expect(await heading('Settings')).toBeInTheDocument();
       expect(screen.getByTestId('location')).toHaveTextContent(
         '/settings?tab=profile&sort=name',
+      );
+    });
+
+    it('a link on a page that was already open → sign-in → onboarding → the page it names', async () => {
+      const user = userEvent.setup();
+      renderApp({ routes, adapter: needsOnboarding() });
+
+      await user.click(
+        await screen.findByRole('link', { name: 'Your profile' }),
+      );
+      await user.click(await screen.findByRole('button', { name: 'Sign in' }));
+      await finishOnboarding(user);
+
+      expect(await heading('Settings')).toBeInTheDocument();
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/settings?tab=profile',
       );
     });
 

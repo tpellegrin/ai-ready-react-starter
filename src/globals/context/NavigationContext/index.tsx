@@ -3,6 +3,7 @@ import React, {
   type FC,
   type ReactNode,
   useContext,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -11,6 +12,8 @@ import React, {
 
 import { IS_DEV } from 'config';
 import { type TransitionType } from 'utils/transitions/config';
+
+import { useFocusKeeper } from './useFocusKeeper';
 
 type NavigationContextProps = {
   transition: TransitionType | null;
@@ -50,6 +53,7 @@ export const NavigationProvider: FC<{ children: ReactNode }> = ({
 }) => {
   const [transition, setTransition] = useState<TransitionType | null>(null);
   const [navEpoch, setNavEpoch] = useState(0);
+  useFocusKeeper(navEpoch);
   const scrollRef = useRef<HTMLElement>(null);
   const nextTransitionRef = useRef<TransitionType | null>(null);
   const lastCommittedLocationKeyRef = useRef<string | null>(null);
@@ -175,3 +179,20 @@ export const NavigationProvider: FC<{ children: ReactNode }> = ({
 };
 
 export const useNavigation = () => useContext(NavigationContext);
+
+/**
+ * For the layout whose element scrolls the page: put the returned ref on it.
+ * A new page then starts at the top, and Back returns to where it was.
+ */
+export const useScrollOwner = <TElement extends HTMLElement>() => {
+  const ref = useRef<TElement>(null);
+  const { scrollRef } = useNavigation();
+  useLayoutEffect(() => {
+    const element = ref.current;
+    scrollRef.current = element;
+    return () => {
+      if (scrollRef.current === element) scrollRef.current = null;
+    };
+  }, [scrollRef]);
+  return ref;
+};

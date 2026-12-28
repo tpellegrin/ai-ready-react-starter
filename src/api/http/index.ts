@@ -2,6 +2,7 @@ export {
   buildUrl,
   createHttpClient,
   emptyResponse,
+  toFormData,
   type HttpClient,
   type HttpClientOptions,
   type HttpMethod,
@@ -10,10 +11,12 @@ export {
 export {
   ApiError,
   getFieldErrors,
+  isAccessLostError,
   isApiError,
+  isOutcomeUnknownError,
   isRetryableError,
   isUnauthenticatedError,
   type ApiErrorKind,
   type FieldErrors,
 } from './errors';
-export { getErrorMessageKey } from './messages';
+export { getErrorMessageKey, getWriteErrorMessageKey } from './messages';

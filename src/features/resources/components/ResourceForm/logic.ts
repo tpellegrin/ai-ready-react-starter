@@ -1,11 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { getErrorMessageKey } from 'api/http';
-import { applyServerFieldErrors } from 'forms';
-import type { I18nKey } from 'i18n';
-import { runDetached } from 'utils/async';
+import { useFormSubmission } from 'forms';
 
 import {
   resourceFormSchema,
@@ -40,43 +36,31 @@ const toFormValues = (resource: Resource): ResourceFormValues => ({
 export const useResourceForm = ({
   resource,
   onSaved,
+  onSubmittingChange,
 }: {
   resource?: Resource | undefined;
   onSaved: (saved: Resource) => void;
+  onSubmittingChange?: ((isSubmitting: boolean) => void) | undefined;
 }) => {
   const save = useSaveResource();
-  const [formErrorKey, setFormErrorKey] = useState<I18nKey | null>(null);
   const form = useForm<ResourceFormValues, unknown, ResourceFormOutput>({
     resolver: zodResolver(resourceFormSchema),
     defaultValues: resource ? toFormValues(resource) : emptyValues,
   });
-
-  const submit = form.handleSubmit(async (input) => {
-    setFormErrorKey(null);
-    try {
-      const saved = await save.mutateAsync({ id: resource?.id, input });
-      onSaved(saved);
-    } catch (error) {
-      // 422 field codes go next to their fields (first one focused);
-      // anything else becomes a form-level, localized message.
-      const applied = applyServerFieldErrors(error, form.setError, [
-        'name',
-        'description',
-        'category',
-        'quantity',
-        'status',
-        'featured',
-      ]);
-      setFormErrorKey(
-        applied ? 'forms.errors.summary' : getErrorMessageKey(error),
-      );
-    }
+  const submission = useFormSubmission({
+    form,
+    fields: [
+      'name',
+      'description',
+      'category',
+      'quantity',
+      'status',
+      'featured',
+    ],
+    submit: (input) => save.mutateAsync({ id: resource?.id, input }),
+    onSuccess: onSaved,
+    onSubmittingChange,
   });
 
-  return {
-    form,
-    formErrorKey,
-    isSaving: save.isPending,
-    onSubmit: (event: FormEvent<HTMLFormElement>) => runDetached(submit(event)),
-  };
+  return { form, ...submission };
 };

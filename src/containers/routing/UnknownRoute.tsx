@@ -1,7 +1,7 @@
-import { Navigate, useLocation } from 'react-router-dom';
-
 import { NotFound } from 'views/system/NotFound';
 
+import { useOwnLocation } from 'globals/navigation/ownLocation';
+import { Redirect } from 'globals/navigation/Redirect';
 import {
   buildSignInRedirect,
   getSafeReturnTo,
@@ -9,13 +9,16 @@ import {
 } from 'globals/navigation/returnTo';
 
 export type UnknownRoutePolicy = {
-  /** Routes of this group: valid `returnTo` targets. */
-  ownPatterns: readonly string[];
+  /** Valid `returnTo` targets. */
+  returnToPatterns: readonly string[];
+  /** Pages open in every session state (AppRouter hands over to them). */
+  publicPatterns: readonly string[];
   /** Routes owned by other groups: leaving them goes to `home`. */
   otherPatterns: readonly string[];
   /** Guest only: paths that require signing in (sent to sign-in with returnTo). */
   protectedPatterns?: readonly string[] | undefined;
   signInPath?: string | undefined;
+  /** Where the group starts; "/" leads there if it has no page. */
   home: string;
   /** Render a Not Found page for paths no group defines (else go home). */
   showNotFound: boolean;
@@ -27,28 +30,26 @@ export type UnknownRoutePolicy = {
  * destination (`?returnTo=`) is honored after sign-in.
  */
 export const UnknownRoute = ({ policy }: { policy: UnknownRoutePolicy }) => {
-  const location = useLocation();
+  const { location } = useOwnLocation();
 
-  const returnTo = getSafeReturnTo(location.search, policy.ownPatterns);
-  if (returnTo) return <Navigate to={returnTo} replace />;
+  // AppRouter is about to replace this router with the public pages'.
+  if (matchesAnyPattern(location.pathname, policy.publicPatterns)) return null;
+
+  const returnTo = getSafeReturnTo(location.search, policy.returnToPatterns);
+  if (returnTo) return <Redirect to={returnTo} />;
 
   if (
     policy.signInPath &&
     policy.protectedPatterns &&
     matchesAnyPattern(location.pathname, policy.protectedPatterns)
   ) {
-    return (
-      <Navigate to={buildSignInRedirect(policy.signInPath, location)} replace />
-    );
+    return <Redirect to={buildSignInRedirect(policy.signInPath, location)} />;
   }
 
-  if (matchesAnyPattern(location.pathname, policy.otherPatterns)) {
-    return <Navigate to={policy.home} replace />;
+  const isStart = location.pathname === '/' && policy.home !== '/';
+  if (isStart || matchesAnyPattern(location.pathname, policy.otherPatterns)) {
+    return <Redirect to={policy.home} />;
   }
 
-  return policy.showNotFound ? (
-    <NotFound />
-  ) : (
-    <Navigate to={policy.home} replace />
-  );
+  return policy.showNotFound ? <NotFound /> : <Redirect to={policy.home} />;
 };

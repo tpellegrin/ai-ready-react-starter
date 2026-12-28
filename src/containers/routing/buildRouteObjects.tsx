@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
-import { Navigate, type RouteObject } from 'react-router-dom';
+import type { ComponentType, ReactNode } from 'react';
+import type { RouteObject } from 'react-router-dom';
 
 import { CenterTransitionShell } from 'containers/Layouts/Shells/CenterTransitionShell';
 import { AnimatedOutlet } from 'containers/RouteTransitions/AnimatedOutlet';
+import { Redirect } from 'globals/navigation/Redirect';
 import type { RouteType } from 'globals/types';
-import { ErrorPage } from 'views/system/ErrorPage';
 import { AppLoading } from 'views/system/AppLoading';
+import { ErrorPage, StepErrorPage } from 'views/system/ErrorPage';
 
 const FLOW_PREFIX = '/flow/';
 
@@ -17,22 +18,21 @@ const FLOW_PREFIX = '/flow/';
  * renders ErrorPage (with its "reload" action for outdated chunks).
  */
 const withErrorBoundary =
-  (lazy: NonNullable<RouteType['lazy']>) => async () => ({
-    ...(await lazy()),
-    ErrorBoundary: ErrorPage,
-  });
+  (lazy: NonNullable<RouteType['lazy']>, ErrorBoundary: ComponentType) =>
+  async () => ({ ...(await lazy()), ErrorBoundary });
 
 const toRouteObject = (
   route: RouteType,
   at: { index: true } | { path: string },
+  ErrorBoundary: ComponentType = ErrorPage,
 ): RouteObject => {
   const content = route.lazy
-    ? { lazy: withErrorBoundary(route.lazy) }
+    ? { lazy: withErrorBoundary(route.lazy, ErrorBoundary) }
     : {
         ...(route.Component
           ? { Component: route.Component }
           : { element: route.element }),
-        ErrorBoundary: ErrorPage,
+        ErrorBoundary,
       };
   return 'index' in at
     ? { index: true, ...content }
@@ -43,8 +43,10 @@ const toRouteObject = (
  * Builds the React Router tree for one route group:
  * - Non-flow routes render inside AnimatedOutlet (fade transitions).
  * - Routes under /flow/ render inside CenterTransitionShell (LTR/RTL slides).
- * - A group without "/" gets an index redirect to its first flow step.
- * - `unknownRoute` renders for any path the group does not define.
+ * - `unknownRoute` renders for any path the group does not define; `null`
+ *   when another router takes over there.
+ * - "/" is never an empty page: without a page of its own it leads to the
+ *   first flow step, or is one more unknown path.
  */
 export const buildRouteObjects = (
   routes: readonly RouteType[],
@@ -60,17 +62,22 @@ export const buildRouteObjects = (
     ),
   );
 
-  const firstFlowPath = flowRoutes[0]?.path;
-  if (!pageRoutes.some((route) => route.path === '/') && firstFlowPath) {
+  if (!pageRoutes.some((route) => route.path === '/')) {
+    const firstStep = flowRoutes[0]?.path;
     pageChildren.unshift({
       index: true,
-      element: <Navigate to={firstFlowPath} replace />,
+      element:
+        unknownRoute && firstStep ? <Redirect to={firstStep} /> : unknownRoute,
       ErrorBoundary: ErrorPage,
     });
   }
 
   const flowChildren: RouteObject[] = flowRoutes.map((route) =>
-    toRouteObject(route, { path: route.path.slice(FLOW_PREFIX.length) }),
+    toRouteObject(
+      route,
+      { path: route.path.slice(FLOW_PREFIX.length) },
+      StepErrorPage,
+    ),
   );
 
   return [

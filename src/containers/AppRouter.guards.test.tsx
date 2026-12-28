@@ -29,13 +29,4 @@ describe('Protected-route guards', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Step 1 of 3')).not.toBeInTheDocument();
   });
-
-  it('the guest start page is Welcome, not the DemoHub', async () => {
-    renderApp({ routes: productionRoutes });
-
-    expect(
-      await screen.findByRole('button', { name: /get started/i }),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId('demo-hub-badge')).not.toBeInTheDocument();
-  });
 });

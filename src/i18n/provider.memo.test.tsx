@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { useMemo } from 'react';
 
+import { translate } from './index';
 import { I18nProvider, useI18n } from './provider';
 
 /** A component that memoizes derived copy, as exhaustive-deps encourages. */
@@ -10,8 +11,8 @@ const MemoizedLabel = () => {
   return (
     <>
       <p data-testid="label">{label}</p>
-      <button type="button" onClick={() => setLang('pt-BR')}>
-        pt
+      <button type="button" onClick={() => setLang('pseudo')}>
+        Pseudo
       </button>
     </>
   );
@@ -27,9 +28,11 @@ describe('I18nProvider translation function', () => {
     expect(screen.getByTestId('label')).toHaveTextContent('Continue');
 
     act(() => {
-      screen.getByRole('button', { name: 'pt' }).click();
+      screen.getByRole('button', { name: 'Pseudo' }).click();
     });
 
-    expect(screen.getByTestId('label')).toHaveTextContent('Continuar');
+    expect(screen.getByTestId('label')).toHaveTextContent(
+      translate('pseudo', 'common.actions.continue'),
+    );
   });
 });

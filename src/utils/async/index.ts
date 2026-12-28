@@ -1,6 +1,9 @@
 /**
- * Report an error that no UI state is responsible for. Keep this the single
- * place to wire an error-reporting service later.
+ * Reports an error nobody expected: a page that crashed or could not be
+ * loaded, background work that failed, an app that did not start. Everything
+ * of that kind ends here, so this is the place for an error-reporting
+ * service. What people can do something about (wrong input, no connection) is
+ * shown to them instead.
  */
 export const reportUnexpectedError = (error: unknown): void => {
   console.error('[unexpected]', error);

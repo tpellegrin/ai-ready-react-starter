@@ -1,8 +1,6 @@
-import {
-  queryOptions,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
+
+import { useConfirmedWrite } from 'api/writes';
 
 import {
   createResource,
@@ -10,7 +8,7 @@ import {
   fetchResources,
   updateResource,
 } from './api';
-import type { ResourceFilter, ResourceInput } from './model';
+import type { Resource, ResourceFilter, ResourceInput } from './model';
 
 /**
  * Query keys owned by this feature (no global registry). Hierarchical, so
@@ -29,12 +27,12 @@ export const resourceListQuery = (filter: ResourceFilter) =>
   });
 
 /**
- * Create (no id) or update. Waits for the list refetch before resolving, so
- * the UI never shows a stale list after "saved". Not retried automatically.
+ * Create (no id) or update. Done as soon as the server confirms it: the
+ * saved row replaces the loaded one, and the lists refresh in the
+ * background (a new row appears where the server sorts it).
  */
-export const useSaveResource = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
+export const useSaveResource = () =>
+  useConfirmedWrite({
     mutationFn: ({
       id,
       input,
@@ -42,16 +40,21 @@ export const useSaveResource = () => {
       id?: string | undefined;
       input: ResourceInput;
     }) => (id ? updateResource(id, input) : createResource(input)),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: resourceKeys.lists() }),
+    reconcile: (queryClient, saved) =>
+      queryClient.setQueriesData<Resource[]>(
+        { queryKey: resourceKeys.lists() },
+        (items) => items?.map((item) => (item.id === saved.id ? saved : item)),
+      ),
+    refresh: [resourceKeys.lists()],
   });
-};
 
-export const useDeleteResource = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
+export const useDeleteResource = () =>
+  useConfirmedWrite({
     mutationFn: (id: string) => deleteResource(id),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: resourceKeys.lists() }),
+    reconcile: (queryClient, _nothing, id) =>
+      queryClient.setQueriesData<Resource[]>(
+        { queryKey: resourceKeys.lists() },
+        (items) => items?.filter((item) => item.id !== id),
+      ),
+    refresh: [resourceKeys.lists()],
   });
-};

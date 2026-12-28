@@ -15,6 +15,8 @@ describe('getErrorMessageKey', () => {
     [apiError('http', 403), 'errors.api.forbidden'],
     [apiError('http', 404), 'errors.api.notFound'],
     [apiError('http', 409), 'errors.api.conflict'],
+    [apiError('http', 413), 'errors.api.tooLarge'],
+    [apiError('http', 415), 'errors.api.unsupportedType'],
     [apiError('http', 422), 'errors.api.validation'],
     [apiError('http', 429), 'errors.api.rateLimited'],
     [apiError('http', 503), 'errors.api.server'],

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { getErrorMessageKey } from 'api/http';
+import { getErrorMessageKey, getWriteErrorMessageKey } from 'api/http';
+import { describeQuery } from 'api/queryView';
 import { useToast } from 'components/Toast';
 import { useI18n } from 'i18n/provider';
 import { runDetached } from 'utils/async';
@@ -23,13 +24,9 @@ export const useResourceCatalog = (filter: ResourceFilter) => {
   const [editor, setEditor] = useState<ResourceEditor>({ mode: 'closed' });
   const [pendingDelete, setPendingDelete] = useState<Resource | null>(null);
 
-  const view = list.isPending
-    ? 'pending'
-    : list.isError
-      ? 'error'
-      : list.data.length === 0
-        ? 'empty'
-        : 'success';
+  // A failed refresh keeps the list on screen, marked as possibly outdated.
+  const view = describeQuery(list);
+  const items = view.status === 'ready' ? view.data : [];
 
   const confirmDelete = () => {
     if (!pendingDelete) return;
@@ -44,10 +41,15 @@ export const useResourceCatalog = (filter: ResourceFilter) => {
   };
 
   return {
-    view,
-    items: list.data ?? [],
-    listErrorKey: list.isError ? getErrorMessageKey(list.error) : null,
-    isRetrying: list.isFetching,
+    status: view.status === 'ready' && !items.length ? 'empty' : view.status,
+    items,
+    loadErrorKey:
+      view.status === 'error' ? getErrorMessageKey(view.error) : null,
+    refreshErrorKey:
+      view.status === 'ready' && view.refreshError
+        ? getErrorMessageKey(view.refreshError)
+        : null,
+    isFetching: list.isFetching,
     retry: () => runDetached(list.refetch()),
     editor,
     openCreate: () => setEditor({ mode: 'create' }),
@@ -70,6 +72,8 @@ export const useResourceCatalog = (filter: ResourceFilter) => {
     cancelDelete: () => setPendingDelete(null),
     confirmDelete,
     isDeleting: remove.isPending,
-    deleteErrorKey: remove.isError ? getErrorMessageKey(remove.error) : null,
+    deleteErrorKey: remove.isError
+      ? getWriteErrorMessageKey(remove.error)
+      : null,
   };
 };

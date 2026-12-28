@@ -13,7 +13,7 @@
     "intro": "This is a reusable frontend boilerplate. The links below demonstrate the patterns it ships with. All demo content is safe to remove when adopting the boilerplate.",
     "entries": {
       "signIn": {
-        "title": "Sign In",
+        "title": "Sign in",
         "description": "Auth adapter boundary, form pattern, validation, loading and error states."
       },
       "welcome": {
@@ -40,10 +40,10 @@
   },
   "auth": {
     "signIn": {
-      "title": "Sign In",
+      "title": "Sign in",
       "demoMessage": "Enter any credentials to sign in (Demo)",
       "error": "Invalid email or password",
-      "submit": "Sign In",
+      "submit": "Sign in",
       "submitting": "Signing in..."
     },
     "session": {
@@ -100,8 +100,8 @@
       "description": "We couldn’t find the page you requested."
     },
     "outdated": {
-      "title": "A newer version is available",
-      "description": "Part of the application could not be loaded. Reload the page to get the latest version."
+      "title": "This page could not be loaded",
+      "description": "There may be a newer version, or the connection was interrupted. Reload the page to continue."
     },
     "actions": {
       "goHome": "Go back home",
@@ -119,11 +119,14 @@
       "unauthorized": "The server did not accept your sign-in for this request. Try again, or sign in again if it keeps happening.",
       "forbidden": "You don't have permission to do that.",
       "notFound": "We couldn't find what you were looking for.",
-      "conflict": "Someone else changed this. Refresh and try again.",
+      "conflict": "Someone else changed this first. Look at how it is now before you try again.",
+      "tooLarge": "This is larger than the server accepts.",
+      "unsupportedType": "The server does not accept this type of file.",
       "validation": "Some details need your attention.",
       "rateLimited": "Too many requests. Please wait a moment and try again.",
       "server": "Something went wrong on our side. Please try again.",
-      "timeout": "The server took too long to respond. Please try again."
+      "timeout": "The server took too long to respond. Please try again.",
+      "unconfirmed": "The server didn't confirm this, so it may or may not be saved. Check before you try again."
     }
   },
   "common": {
@@ -144,20 +147,48 @@
     },
     "status": {
       "loading": "Loading…",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "updating": "Updating…"
     },
     "notifications": {
       "region": "Notifications ({hotkey})",
       "item": "Notification"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "status": "Page {page} of {pages}"
+    },
+    "table": {
+      "sortBy": "Sort by",
+      "ascending": "{column}, ascending",
+      "descending": "{column}, descending"
+    },
+    "outdated": {
+      "title": "This may be out of date",
+      "refresh": "Refresh"
+    },
+    "navigation": {
+      "skip": "Skip to content",
+      "menu": "Menu"
+    },
+    "combobox": {
+      "toggle": "Show options",
+      "empty": "No matches",
+      "count": "{count} options",
+      "more": "There are more matches. Keep typing to find them.",
+      "retryHint": "Press Enter to try again."
+    },
+    "file": {
+      "choose": "Choose a file",
+      "drop": "or drop it here"
     }
   },
   "flow": {
     "common": {
       "language": {
-        "selectorAria": "Language selector",
-        "en": "English",
-        "pt": "Português",
-        "es": "Español"
+        "selectorAria": "Language selector"
       },
       "a11y": {
         "back": "Go back",
@@ -178,7 +209,9 @@
       "min": "The value is too small.",
       "max": "The value is too large.",
       "taken": "This is already in use.",
-      "summary": "Please fix the highlighted fields."
+      "summary": "Please fix the highlighted fields.",
+      "summaryWithOthers": "Please fix the highlighted fields. The server also rejected something this form does not show.",
+      "unknownFields": "The server rejected something this form does not show. Your changes are still here; contact support if it keeps happening."
     }
   },
   "resources": {
@@ -243,6 +276,14 @@
       "created": "Resource created",
       "updated": "Resource saved",
       "deleted": "Resource deleted"
+    }
+  },
+  "public": {
+    "nav": {
+      "label": "Main",
+      "home": "Home",
+      "signIn": "Sign in",
+      "openApp": "Open the app"
     }
   }
 }

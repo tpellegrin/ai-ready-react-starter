@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
 
 import { useAuth } from 'auth/useAuth';
+import { useOwnLocation } from 'globals/navigation/ownLocation';
+import { Redirect } from 'globals/navigation/Redirect';
 import { buildSignInRedirect } from 'globals/navigation/returnTo';
 import { paths } from 'globals/paths';
 
@@ -12,14 +13,12 @@ import { paths } from 'globals/paths';
  */
 export const RequireAuth = ({ children }: { children: ReactNode }) => {
   const { isAuthenticated, isInitialized } = useAuth();
-  const location = useLocation();
+  const { location } = useOwnLocation();
   // Never decide before the session is known (a refresh would bounce
   // signed-in users to sign-in).
   if (!isInitialized) return null;
   if (!isAuthenticated) {
-    return (
-      <Navigate to={buildSignInRedirect(paths.signIn, location)} replace />
-    );
+    return <Redirect to={buildSignInRedirect(paths.signIn, location)} />;
   }
   return children;
 };

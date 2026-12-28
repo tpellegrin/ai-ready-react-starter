@@ -6,6 +6,7 @@ import React, {
   useRef,
 } from 'react';
 
+import { COLUMN_PADDING } from 'styles/mixins';
 import { getAccessibleDuration } from 'utils/transitions/config';
 import { OverlayRoleContext } from 'utils/transitions/overlayRole';
 import {
@@ -59,7 +60,7 @@ export const FlowLayout: React.FC<Props> = ({
   showHeader = true,
   showFooter = true,
   paddingBlock = 'clamp(32px, 4vw, 128px)',
-  paddingInline = 'clamp(24px, 3vw, 64px)',
+  paddingInline = COLUMN_PADDING,
   contentInnerClassName,
   contentFlexProps,
   contentRef,

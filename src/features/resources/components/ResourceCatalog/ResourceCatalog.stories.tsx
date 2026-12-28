@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, waitFor, within } from 'storybook/test';
 
+import { translate } from 'i18n';
 import { injectFault } from 'mocks/faults';
 
 import type { ResourceFilter } from '../../model';
@@ -44,8 +45,12 @@ export const Default: Story = {
       canvas.getByRole('combobox', { name: 'Status' }),
       'archived',
     );
-    await waitFor(async () =>
-      expect(await itemNames(canvasElement)).toEqual(['Gamma resource']),
+    await waitFor(() =>
+      expect(
+        canvas
+          .getAllByRole('heading', { level: 2 })
+          .map((heading) => heading.textContent),
+      ).toEqual(['Gamma resource']),
     );
   },
 };
@@ -98,23 +103,28 @@ export const CreateFlow: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     await expect(await screen.findByText('Resource created')).toBeVisible();
-    await waitFor(async () =>
-      expect(await itemNames(canvasElement)).toContain('Delta resource'),
-    );
+    await expect(
+      await canvas.findByRole('heading', { level: 2, name: 'Delta resource' }),
+    ).toBeVisible();
     await expect(
       canvas.getByRole('button', { name: 'New resource' }),
     ).toHaveFocus();
   },
 };
 
-export const Portuguese: Story = {
-  globals: { locale: 'pt-BR' },
+/** Longer texts, as in many languages. */
+export const PseudoLocale: Story = {
+  globals: { locale: 'pseudo' },
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByRole('list', { name: 'Recursos' }),
+      await canvas.findByRole('list', {
+        name: translate('pseudo', 'resources.list.label'),
+      }),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole('button', { name: 'Novo recurso' }),
+      canvas.getByRole('button', {
+        name: translate('pseudo', 'resources.actions.create'),
+      }),
     ).toBeInTheDocument();
   },
 };

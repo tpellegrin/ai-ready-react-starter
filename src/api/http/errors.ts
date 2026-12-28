@@ -90,6 +90,27 @@ export const isUnauthenticatedError = (error: unknown): boolean =>
   isApiError(error) && error.kind === 'http' && error.status === 401;
 
 /**
+ * The server no longer grants this content, or it is gone (401, 403, 404,
+ * 410): cached copies must not stay on screen (api/queryView.ts).
+ */
+export const isAccessLostError = (error: unknown): boolean =>
+  isApiError(error) &&
+  error.kind === 'http' &&
+  [401, 403, 404, 410].includes(error.status ?? 0);
+
+/**
+ * A failed write that may have been saved anyway: the connection dropped,
+ * no answer came in time (also from a gateway: 502, 504), or a 2xx answer
+ * was unreadable. Sending it again could save it twice.
+ */
+export const isOutcomeUnknownError = (error: unknown): boolean => {
+  if (!isApiError(error)) return false;
+  if (error.kind === 'http')
+    return error.status === 502 || error.status === 504;
+  return true;
+};
+
+/**
  * Validation problem body returned by the reference API with 422:
  * `{ "errors": { "<field>": ["<code>", ...] } }` (RFC 9457-compatible).
  * Codes are stable identifiers the UI maps to i18n keys.

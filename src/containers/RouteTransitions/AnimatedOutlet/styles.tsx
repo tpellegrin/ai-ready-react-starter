@@ -1,5 +1,6 @@
 import { styled } from 'styled-components';
 
+import { prettyScrollbar } from 'styles/mixins';
 import { TRANSITIONS, TransitionType } from 'utils/transitions/config';
 
 /**
@@ -12,21 +13,44 @@ export const _AnimatedOutletStage = styled.div`
 
   position: relative;
   width: 100%;
-  min-height: 100vh; /* ensure space so content doesn't collapse */
+  height: 100dvh; /* definite, so a page may fill it with a percentage */
   overflow: hidden; /* clip sliding pages */
   contain: layout paint;
   isolation: isolate;
+
+  @media print {
+    height: auto;
+    overflow: visible;
+  }
+`;
+
+/**
+ * Scrolls a page that brings no layout which does: without it, whatever is
+ * taller than the window would be out of reach. Free of transforms.
+ */
+export const _AnimatedOutletScroller = styled.div`
+  ${prettyScrollbar()}
+
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+
+  @media print {
+    height: auto;
+    overflow: visible;
+  }
 `;
 
 /**
  * Wrapper is the per-page container. It stays in normal flow when idle,
  * and becomes absolutely positioned only during enter/exit phases, so both
- * the leaving and entering pages can animate concurrently.
+ * the leaving and entering pages can animate concurrently. Its height is the
+ * same in both: a page must not move when its transition ends.
  */
 export const _AnimatedOutletWrapper = styled.div`
   position: relative; /* normal flow by default */
   width: 100%;
-  height: auto;
+  height: 100%;
 
   /* Isolate this page's paint/layout so ancestor toggles don't retrigger child transitions */
   contain: layout paint;
@@ -34,6 +58,17 @@ export const _AnimatedOutletWrapper = styled.div`
   will-change: transform, opacity;
   backface-visibility: hidden;
   transform: translateZ(0);
+
+  @media print {
+    height: auto;
+  }
+
+  /* Page headings receive focus after a navigation (see focusPage); they are
+     not controls, so they show no ring. */
+  h1[tabindex='-1']:focus,
+  main[tabindex='-1']:focus {
+    outline: none;
+  }
 
   /* Base transition styles */
   &.transition-status {

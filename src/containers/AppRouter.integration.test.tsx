@@ -54,8 +54,18 @@ describe('Journey: sign in, onboarding, dashboard, sign out', () => {
     await user.click(screen.getByRole('button', { name: /sign out/i }));
     await settleTransitions();
     expect(
+      // starter:welcome-start
       await screen.findByRole('button', { name: /get started/i }),
+      // starter:welcome-else
+      // await screen.findByRole('heading', { level: 1, name: /sign in/i }),
+      // starter:welcome-end
     ).toBeInTheDocument();
     expect(adapter.signOut).toHaveBeenCalledTimes(1);
   });
+});
+
+it('loads the sign-in form, with its form libraries, on demand', () => {
+  const signIn = GuestRoutes.find((route) => route.path === paths.signIn);
+  expect(signIn?.lazy).toBeTypeOf('function');
+  expect(signIn?.Component).toBeUndefined();
 });

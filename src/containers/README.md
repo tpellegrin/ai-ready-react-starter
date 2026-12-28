@@ -1,21 +1,28 @@
-# Containers Folder
+# Containers
 
-## Purpose
+The application shell: providers, routers, page layouts and route transitions.
 
-Containers are responsible for the composition of the application's shell, layout, and routing logic. They wire together providers and high-level components.
+- `composition/createApp.tsx` builds the dependencies; `main.tsx` renders the
+  result.
+- `App.tsx` puts `AppProviders` (theme, language, toasts) around the router and
+  adds what the product has.
+- `routing/` holds the route tables and what every route shares: error
+  boundary, lazy loading, the flow shell.
+- `Layouts/`, `RouteTransitions/`: shells that pages compose, one folder each.
 
-## Rules
+<!-- starter:session-start -->
 
-- **Provider Order**: Maintain the correct order of providers in `App.tsx`.
-- **Router Separation**: Preserve the guest/onboarding/user separation in `AppRouter.tsx`.
-- **Global Layouts**: Keep high-level layout shells (e.g., `CenterTransitionShell`) here.
-- **Baseline Stability**: Do not modify foundational layout components (like `BaseLayout`) to solve feature-specific UI issues. Use composition or extension points.
+- `AppRouter.tsx` chooses the group of pages: public ones by the address, all
+  others by the session. `session/` turns an API 401 into a session check.
 
-## Avoid
+<!-- starter:session-end -->
 
-- **Business Logic**: Avoid putting feature-specific business logic in containers.
-- **Direct Fetching**: Containers should coordinate state but rarely fetch data themselves.
+Rules:
 
-## Extension guidance
+- A new provider goes into `AppProviders` when every product needs it, and
+  otherwise into `App`. Keep the order (ADR 0001).
+- Do not change `BaseLayout` or the flow shell for one page: compose a layout
+  in the view or beside its group (`src/views/<group>/common`).
+- No product rules and no requests here.
 
-To add a new global provider, wrap the tree in `App.tsx`. To add a new high-level routing category, update `AppRouter.tsx`.
+See `docs/architecture.md` and `docs/routing.md`.

@@ -1,27 +1,23 @@
-import { useSearchParams } from 'react-router-dom';
+import {
+  choiceParam,
+  useSearchCriteria,
+  type SearchDefinition,
+} from 'globals/navigation/searchCriteria';
 
-import { parseResourceFilter, type ResourceFilter } from 'features/resources';
+import { RESOURCE_FILTERS, type ResourceFilter } from 'features/resources';
+
+const definition: SearchDefinition<{ status: ResourceFilter }> = {
+  status: choiceParam(RESOURCE_FILTERS, 'all'),
+};
 
 /**
  * The list filter is shareable navigation state, so it lives in the URL
- * (`?status=archived`) and is derived during render. Updates replace the
- * history entry so the filter doesn't flood back/forward.
+ * (`?status=archived`); each choice is a step that Back undoes.
  */
 export const useResourceFilterParam = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const filter = parseResourceFilter(searchParams.get('status'));
-
-  const setFilter = (next: ResourceFilter) => {
-    setSearchParams(
-      (current) => {
-        const params = new URLSearchParams(current);
-        if (next === 'all') params.delete('status');
-        else params.set('status', next);
-        return params;
-      },
-      { replace: true },
-    );
+  const { criteria, setCriteria } = useSearchCriteria(definition);
+  return {
+    filter: criteria.status,
+    setFilter: (status: ResourceFilter) => setCriteria({ status }),
   };
-
-  return { filter, setFilter };
 };

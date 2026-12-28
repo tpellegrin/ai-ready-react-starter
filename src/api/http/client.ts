@@ -11,7 +11,10 @@ export type HttpRequest<TSchema extends z.ZodType> = {
   path: string;
   /** Appended as query parameters; null/undefined entries are skipped. */
   query?: Record<string, QueryValue | readonly QueryValue[]> | undefined;
-  /** Serialized as JSON (sets Content-Type). */
+  /**
+   * Sent as JSON, or as multipart/form-data when it is a FormData (files:
+   * build it with `toFormData`).
+   */
   body?: unknown;
   headers?: HeadersInit | undefined;
   /** Pass TanStack Query's signal so cancellation aborts the request. */
@@ -62,6 +65,26 @@ export type HttpClientOptions = {
 
 /** Schema for responses without a body (204, or an empty 200). */
 export const emptyResponse = z.undefined();
+
+type FormDataValue = string | number | boolean | Blob | null | undefined;
+
+/**
+ * Typed fields and files → a multipart body. Files keep their name; arrays
+ * repeat the field; null/undefined entries are skipped, like `query`.
+ */
+export const toFormData = (
+  fields: Record<string, FormDataValue | readonly FormDataValue[]>,
+): FormData => {
+  const data = new FormData();
+  for (const [name, raw] of Object.entries(fields)) {
+    const values: readonly FormDataValue[] = Array.isArray(raw) ? raw : [raw];
+    for (const value of values) {
+      if (value === null || value === undefined) continue;
+      data.append(name, value instanceof Blob ? value : String(value));
+    }
+  }
+  return data;
+};
 
 const MAX_ERROR_TEXT = 2000;
 
@@ -143,7 +166,14 @@ const withTimeout = (
 };
 
 /**
- * Thin fetch wrapper: base URL handling, JSON bodies, AbortSignal
+ * "." and ".." segments, also written %2e: URL parsers resolve them, so
+ * `/items/${id}` with the id ".." would call another endpoint. Ids come from
+ * the address bar, and `encodeURIComponent` leaves dots alone.
+ */
+const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?=\/|$)/i;
+
+/**
+ * Thin fetch wrapper: base URL handling, JSON and multipart bodies, AbortSignal
  * propagation, timeouts, empty-body support, normalized errors (ApiError)
  * and per-request response validation. It does not retry; TanStack Query
  * owns retries for queries, and mutations are not retried automatically.
@@ -157,6 +187,10 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
     req: HttpRequest<TSchema>,
   ): Promise<z.output<TSchema>> => {
     const method = req.method ?? 'GET';
+    if (DOT_SEGMENT.test(req.path.split(/[?#]/, 1)[0] ?? '')) {
+      // No record can have this id: answered like any unknown one.
+      throw new ApiError({ kind: 'http', status: 404, method, url: req.path });
+    }
     const url = buildUrl(options.baseUrl, req.path, req.query, origin());
 
     const headers = new Headers(options.headers?.({ method, path: req.path }));
@@ -170,7 +204,12 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
       req.timeoutMs ?? options.timeoutMs,
     );
     if (deadline.signal) init.signal = deadline.signal;
-    if (req.body !== undefined) {
+    if (req.body instanceof FormData) {
+      // The browser writes the Content-Type itself: it contains the boundary
+      // that separates the parts.
+      headers.delete('Content-Type');
+      init.body = req.body;
+    } else if (req.body !== undefined) {
       headers.set('Content-Type', 'application/json');
       init.body = JSON.stringify(req.body);
     }

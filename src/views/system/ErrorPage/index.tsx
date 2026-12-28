@@ -1,44 +1,69 @@
+import type { ComponentType } from 'react';
 import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 
-import { Button } from 'components/Button';
-import { LinkBase } from 'components/LinkBase';
+import { Button, ButtonLink } from 'components/Button';
+import { Flex } from 'components/Flex';
+import { InlineAlert } from 'components/InlineAlert';
 import { Text } from 'components/Text';
 import { IS_DEV } from 'config';
 import { useI18n } from 'i18n/provider';
 
-import { isChunkLoadError } from './logic';
-import { _ErrorPageDetails, _ErrorPageRoot } from './styles';
+import {
+  SystemPageContent,
+  SystemPageLayout,
+  type SystemPageProps,
+} from '../common/SystemPageLayout';
+
+import { isChunkLoadError, useAppReload } from './logic';
+import { _ErrorPageDetails } from './styles';
+
+type Props = { shell: ComponentType<SystemPageProps> };
 
 /**
- * Route error boundary. Users see localized copy only; error details are
- * rendered in development builds to speed up debugging.
+ * Users see localized copy only; error details are rendered in development
+ * builds to speed up debugging.
  */
-export const ErrorPage = () => {
+const RouteError = ({ shell: Shell }: Props) => {
   const error = useRouteError();
   const { t } = useI18n();
+  const { isReloading, isOffline, handleReload } = useAppReload();
   const isNotFound = isRouteErrorResponse(error) && error.status === 404;
   const isOutdated = isChunkLoadError(error);
   const copy = isNotFound ? 'notFound' : isOutdated ? 'outdated' : 'generic';
 
   return (
-    <_ErrorPageRoot role="alert">
-      <Text as="h1" variant="headingLg">
-        {t(`errors.${copy}.title`)}
-      </Text>
+    <Shell role="alert" title={t(`errors.${copy}.title`)}>
       <Text>{t(`errors.${copy}.description`)}</Text>
-      {isOutdated ? (
-        <Button
+      <Flex direction="row" flexWrap="wrap" gap="sm">
+        {isOutdated ? (
+          <Button
+            isCompact
+            label={t('errors.actions.reload')}
+            isPending={isReloading}
+            onClick={handleReload}
+          />
+        ) : null}
+        <ButtonLink
           isCompact
-          label={t('errors.actions.reload')}
-          onClick={() => window.location.reload()}
+          variant={isOutdated ? 'secondary' : 'primary'}
+          to="/"
+          label={t('errors.actions.goHome')}
         />
+      </Flex>
+      {isOffline ? (
+        <InlineAlert tone="error" role="none">
+          {t('errors.api.network')}
+        </InlineAlert>
       ) : null}
-      <Text>
-        <LinkBase to="/">{t('errors.actions.goHome')}</LinkBase>
-      </Text>
       {IS_DEV && error instanceof Error ? (
         <_ErrorPageDetails>{error.stack ?? error.message}</_ErrorPageDetails>
       ) : null}
-    </_ErrorPageRoot>
+    </Shell>
   );
 };
+
+/** Route error boundary: takes the place of the page that failed. */
+export const ErrorPage = () => <RouteError shell={SystemPageLayout} />;
+
+/** The same for a step: the flow shell stays, and has the page's `main`. */
+export const StepErrorPage = () => <RouteError shell={SystemPageContent} />;

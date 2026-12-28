@@ -2,10 +2,9 @@ import { Button } from 'components/Button';
 import { Field } from 'components/Form/Field';
 import { Input } from 'components/Form/Input';
 import { InlineAlert } from 'components/InlineAlert';
+import { PageTitle } from 'components/PageTitle';
 import { Text } from 'components/Text';
-// starter:demo-start
 import { appConfig } from 'config';
-// starter:demo-end
 import { useFieldErrorMessage } from 'forms';
 import { useI18n } from 'i18n/provider';
 
@@ -21,9 +20,15 @@ export function SignIn() {
 
   return (
     <_SignInRoot>
-      <Text as="h1" variant="headingLg">
-        {t('auth.signIn.title')}
-      </Text>
+      <PageTitle>{t('auth.signIn.title')}</PageTitle>
+      <div>
+        <Text variant="bodyMdBold" color="secondary">
+          {appConfig.appName}
+        </Text>
+        <Text as="h1" variant="headingLg">
+          {t('auth.signIn.title')}
+        </Text>
+      </div>
       {/* starter:demo-start */}
       {appConfig.demoMode ? (
         <Text variant="bodyMd">{t('auth.signIn.demoMessage')}</Text>

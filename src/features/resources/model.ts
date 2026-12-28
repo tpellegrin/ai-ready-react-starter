@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { requiredValue } from 'forms';
+
 export const RESOURCE_CATEGORIES = ['general', 'internal', 'external'] as const;
 export type ResourceCategory = (typeof RESOURCE_CATEGORIES)[number];
 
@@ -44,19 +46,9 @@ export const resourceFormSchema = z.object({
   name: z.string().trim().min(1, 'required').max(60, 'tooLong'),
   description: z.string().trim().max(280, 'tooLong'),
   category: z.enum(RESOURCE_CATEGORIES, 'invalid'),
-  quantity: z
-    .number()
-    .int('integer')
-    .min(0, 'min')
-    .max(9999, 'max')
-    .nullable()
-    .transform((value, ctx) => {
-      if (value === null) {
-        ctx.addIssue({ code: 'custom', message: 'required' });
-        return z.NEVER;
-      }
-      return value;
-    }),
+  quantity: requiredValue(
+    z.number().int('integer').min(0, 'min').max(9999, 'max'),
+  ),
   status: z.enum(RESOURCE_STATUSES),
   featured: z.boolean(),
 });

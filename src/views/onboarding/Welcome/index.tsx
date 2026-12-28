@@ -3,6 +3,7 @@ import { FlowLayout } from 'containers/Layouts/FlowLayout';
 import { useFlowNav } from 'hooks/useFlowNav';
 import { useFlowProgressFromPaths } from 'hooks/useFlowProgress';
 import { Button } from 'components/Button';
+import { PageTitle } from 'components/PageTitle';
 import { Text } from 'components/Text';
 import { Flex } from 'components/Flex';
 import { LayoutFooter } from 'containers/Layouts/common/LayoutFooter';
@@ -30,6 +31,7 @@ export function Welcome() {
       }
     >
       <Flex direction="column" gap="md">
+        <PageTitle>{t('onboarding.welcome.title')}</PageTitle>
         <Text as="h1" variant="headingLg">
           {t('onboarding.welcome.title')}
         </Text>

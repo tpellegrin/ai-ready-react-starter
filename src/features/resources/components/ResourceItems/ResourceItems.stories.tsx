@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
+import { translate } from 'i18n';
+
 import { resourceFixtures } from '../../mocks';
 
 import { ResourceItems } from './index';
@@ -26,16 +28,26 @@ export const Default: Story = {
   },
 };
 
-/** Data-derived copy (status, numbers, dates) follows the active locale. */
-export const Portuguese: Story = {
-  globals: { locale: 'pt-BR' },
+/**
+ * Data-derived copy follows the active locale; longer strings and accents
+ * reveal truncation and clipped glyphs.
+ */
+export const PseudoLocale: Story = {
+  globals: { locale: 'pseudo' },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/Quantidade: 1\.250/)).toBeInTheDocument();
     await expect(
-      canvas.getByRole('button', { name: 'Editar Beta resource' }),
+      canvas.getByText(
+        new RegExp(
+          translate('pseudo', 'resources.item.quantity', { count: '1,250' }),
+        ),
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole('button', {
+        name: translate('pseudo', 'resources.actions.editItem', {
+          name: 'Beta resource',
+        }),
+      }),
     ).toBeInTheDocument();
   },
 };
-
-/** Pseudo-locale: longer strings and accents reveal truncation and clipping. */
-export const PseudoLocale: Story = { globals: { locale: 'pseudo' } };

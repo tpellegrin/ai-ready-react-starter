@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from 'styled-components';
 
-import { base } from 'styles/themes/base';
+import { brand } from 'styles/themes/brand';
 import {
   NavigationProvider,
   useNavigation,
@@ -47,7 +47,7 @@ describe('FlowLayout scroll ownership contract', () => {
     document.body.appendChild(container);
 
     const { unmount } = render(
-      <ThemeProvider theme={base}>
+      <ThemeProvider theme={brand}>
         <NavigationProvider>
           <BaseLayout>
             <TallFlowPage />
@@ -88,7 +88,7 @@ describe('FlowLayout scroll ownership contract', () => {
     document.body.appendChild(container);
 
     render(
-      <ThemeProvider theme={base}>
+      <ThemeProvider theme={brand}>
         <NavigationProvider>
           <BaseLayout>
             <TallFlowPage scrollInitiallyLocked={true} />

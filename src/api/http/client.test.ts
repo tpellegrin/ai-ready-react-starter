@@ -3,7 +3,12 @@ import { z } from 'zod';
 
 import { server } from 'mocks/node';
 
-import { buildUrl, createHttpClient, emptyResponse } from './client';
+import {
+  buildUrl,
+  createHttpClient,
+  emptyResponse,
+  toFormData,
+} from './client';
 import { ApiError, getFieldErrors, isRetryableError } from './errors';
 
 const ORIGIN = window.location.origin;
@@ -67,6 +72,32 @@ describe('createHttpClient', () => {
     });
   });
 
+  it.each(['..', '%2E%2e', '.', '../admin'])(
+    'never lets the id "%s" reach another endpoint',
+    async (id) => {
+      const requested: string[] = [];
+      const guarded = createHttpClient({
+        baseUrl: '/api',
+        fetch: (input) => {
+          requested.push(
+            input instanceof Request ? input.url : input.toString(),
+          );
+          return Promise.resolve(HttpResponse.json({ id: 'x', name: 'X' }));
+        },
+      });
+      await expect(
+        guarded.request({ path: `/items/${id}`, schema: itemSchema }),
+      ).rejects.toMatchObject({ kind: 'http', status: 404 });
+      expect(requested).toEqual([]);
+
+      // Dots inside an id are ordinary text.
+      await guarded.request({ path: '/items/v1..2', schema: itemSchema });
+      expect(requested).toEqual([
+        expect.stringMatching(/\/api\/items\/v1\.\.2$/),
+      ]);
+    },
+  );
+
   it('sends JSON bodies and default/custom headers', async () => {
     let seen: {
       body: unknown;
@@ -102,6 +133,59 @@ describe('createHttpClient', () => {
       contentType: 'application/json',
       accept: 'application/json',
       custom: 'abc',
+    });
+  });
+
+  it('sends files as multipart and lets the browser set the boundary', async () => {
+    let seen: {
+      contentType: string | null;
+      note: FormDataEntryValue | null;
+      tags: FormDataEntryValue[];
+      hasSkipped: boolean;
+      file: string;
+    } | null = null;
+    server.use(
+      http.post('/api/items', async ({ request }) => {
+        const contentType = request.headers.get('content-type');
+        const form = await request.formData();
+        const file = form.get('file');
+        if (!(file instanceof File)) return HttpResponse.error();
+        seen = {
+          contentType,
+          note: form.get('note'),
+          tags: form.getAll('tag'),
+          hasSkipped: form.has('skipped'),
+          file: `${file.name} ${file.type} ${await file.text()}`,
+        };
+        return HttpResponse.json({ id: '2', name: 'Two' }, { status: 201 });
+      }),
+    );
+    // A client-wide JSON default must not survive on a multipart request.
+    const withDefault = createHttpClient({
+      baseUrl: '/api',
+      headers: () => ({ 'Content-Type': 'application/json' }),
+    });
+    await expect(
+      withDefault.request({
+        method: 'POST',
+        path: '/items',
+        body: toFormData({
+          file: new File(['hello'], 'a.txt', { type: 'text/plain' }),
+          note: 12,
+          tag: ['x', 'y'],
+          skipped: undefined,
+        }),
+        schema: itemSchema,
+      }),
+    ).resolves.toEqual({ id: '2', name: 'Two' });
+    expect(seen).toEqual({
+      contentType: expect.stringMatching(
+        /^multipart\/form-data; boundary=/,
+      ) as unknown,
+      note: '12',
+      tags: ['x', 'y'],
+      hasSkipped: false,
+      file: 'a.txt text/plain hello',
     });
   });
 
