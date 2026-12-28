@@ -1,10 +1,8 @@
 import { getAuthErrorMessageKey } from 'auth/messages';
 import { ErrorState } from 'components/ErrorState';
-import { Flex } from 'components/Flex';
-import { Text } from 'components/Text';
 import { useI18n } from 'i18n/provider';
 
-import { _SessionUnavailableContent } from './styles';
+import { SystemPageLayout } from '../common/SystemPageLayout';
 
 type Props = {
   /** Why the restore failed (useAuth().error): network, server, timeout. */
@@ -20,17 +18,12 @@ type Props = {
 export const SessionUnavailable = ({ error, onRetry }: Props) => {
   const { t } = useI18n();
   return (
-    <Flex alignItems="center" justifyContent="center" height="100%">
-      <_SessionUnavailableContent>
-        <Text as="h1" variant="headingMd">
-          {t('errors.session.title')}
-        </Text>
-        <ErrorState
-          title={t(getAuthErrorMessageKey(error))}
-          description={t('errors.session.description')}
-          onRetry={onRetry}
-        />
-      </_SessionUnavailableContent>
-    </Flex>
+    <SystemPageLayout title={t('errors.session.title')}>
+      <ErrorState
+        title={t(getAuthErrorMessageKey(error))}
+        description={t('errors.session.description')}
+        onRetry={onRetry}
+      />
+    </SystemPageLayout>
   );
 };

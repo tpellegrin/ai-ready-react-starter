@@ -1,0 +1,50 @@
+{
+  "title": "__FeatureTitle__",
+  "fields": {
+    "name": "Name",
+    "status": "Status",
+    "updatedAt": "Updated",
+    "actions?write": "Actions"
+  },
+  "status": { "all": "All", "active": "Active", "archived": "Archived" },
+  "filters": {
+    "search": "Search __feature_title__",
+    "clear": "Clear search and filters"
+  },
+  "actions?write": {
+    "create": "New __entity_title__",
+    "edit": "Edit",
+    "editNamed": "Edit {name}",
+    "delete?delete": "Delete",
+    "deleteNamed?delete": "Delete {name}"
+  },
+  "list": {
+    "loading": "Loading __feature_title__…",
+    "total": "{count} in total",
+    "errorTitle": "We couldn't load this list",
+    "emptyTitle": "No __feature_title__ yet",
+    "emptyDescription": "They will appear here once there are some.",
+    "noMatchesTitle": "No __feature_title__ match",
+    "noMatchesDescription": "Try another search, or clear the filters to see all of them."
+  },
+  "record": {
+    "title": "__EntityTitle__ details",
+    "loading": "Loading details…",
+    "errorTitle": "We couldn't load the details",
+    "missingTitle": "This __entity_title__ doesn't exist",
+    "missingDescription": "It may have been deleted, or the link is not complete."
+  },
+  "form?write": {
+    "createTitle": "New __entity_title__",
+    "editTitle": "Edit __entity_title__"
+  },
+  "confirmDelete?delete": {
+    "title": "Delete this __entity_title__?",
+    "description": "\"{name}\" will be deleted for everyone. This can't be undone."
+  },
+  "feedback?write": {
+    "created": "__EntityTitle__ created",
+    "updated": "Changes saved",
+    "deleted?delete": "__EntityTitle__ deleted"
+  }
+}

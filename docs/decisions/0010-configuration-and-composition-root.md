@@ -35,3 +35,13 @@ production build signed in a fake user) and mocks shipped in every bundle.
 Add variables as described in `docs/configuration.md`. Add auth providers
 with a schema value and a `createAuthAdapter` case
 (`docs/recipes/real-auth-adapter.md`).
+
+## Amendment (2026-12): validated once, when it is built
+
+- `vite.config.ts` validates the variables and puts the result into the app
+  (`__APP_CONFIG__`, read by `src/config/index.ts`). They used to be validated
+  again in every browser. That could not fail, because the values are the ones
+  the build had accepted, but it made the schema and Zod part of every first
+  download. A website that added one page with data paid 11 kB for it on every
+  visit; now only that page does.
+- Only types may be imported from `src/config/schema.ts` in application code.

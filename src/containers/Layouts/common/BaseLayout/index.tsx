@@ -4,8 +4,8 @@
  * Canonical page layout component.
  *
  * Features:
- * - Scrollable `<main>` region with a themeable background or gradient.
- * - Optional header (sticky within the scroll container for in-context toolbars).
+ * - Scrollable `<main>` region below an optional header that stays in place.
+ * - Themeable background or gradient behind all of it.
  * - Optional footer:
  *    - Inline (scrolls with content), or
  *    - Fixed to the viewport bottom. When fixed, the component measures its height via
@@ -14,8 +14,9 @@
  * - _LayoutHeaderContent container is centered and supports custom max width and paddings.
  *
  * Accessibility & Semantics:
- * - Uses proper landmarks: `<main>` is the primary scroll region. Header/footer are inside
- *   the layout hierarchy but do not replace app-level landmarks (if any).
+ * - `<main>` is the scrolling content only. Header and footer are its siblings and bring
+ *   their own landmarks (LayoutHeader is a `<header>`, LayoutFooter a `<footer>`), so
+ *   screen reader and keyboard users can go straight to the content.
  *
  * Performance:
  * - Footer height measurement is passive and only active when `fixedFooter` is true.
@@ -26,17 +27,20 @@
  * - For screens that need a stable header or a fixed action footer on mobile.
  */
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import {
   _BaseLayoutRoot,
-  _BaseLayoutMain,
+  _BaseLayoutFrame,
   _BaseLayoutContent,
   _BaseLayoutHeader,
   _BaseLayoutFooter,
 } from './styles';
 import { type Props } from './types';
-import { useNavigation } from 'globals/context/NavigationContext';
+import {
+  useNavigation,
+  useScrollOwner,
+} from 'globals/context/NavigationContext';
 import { DURATION_MS, getAccessibleDuration } from 'utils/transitions/config';
 
 export const BaseLayout: React.FC<Props> = ({
@@ -50,22 +54,10 @@ export const BaseLayout: React.FC<Props> = ({
   fixedFooter,
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const { scrollRef, transition } = useNavigation();
+  const contentRef = useScrollOwner<HTMLElement>();
+  const { transition } = useNavigation();
   const [isTransitioning, setIsTransitioning] = useState(false);
   const transitionTimeoutRef = useRef<number | null>(null);
-
-  // Register the REAL scroll container in NavigationContext (the content scroller).
-  useLayoutEffect(() => {
-    const el = contentRef.current;
-    scrollRef.current = el;
-    return () => {
-      if (scrollRef.current === el) {
-        scrollRef.current = null;
-      }
-    };
-  }, [scrollRef]);
 
   // Track transition state and keep scrollbar hidden until after animation completes
   useEffect(() => {
@@ -97,11 +89,7 @@ export const BaseLayout: React.FC<Props> = ({
 
   return (
     <_BaseLayoutRoot ref={rootRef}>
-      <_BaseLayoutMain
-        ref={mainRef}
-        $backgroundColor={backgroundColor}
-        $gradient={gradient}
-      >
+      <_BaseLayoutFrame $backgroundColor={backgroundColor} $gradient={gradient}>
         {header && (
           <_BaseLayoutHeader $sticky={stickyHeader}>{header}</_BaseLayoutHeader>
         )}
@@ -123,7 +111,7 @@ export const BaseLayout: React.FC<Props> = ({
             <div className="layout-footer-inner">{footer}</div>
           </_BaseLayoutFooter>
         ) : null}
-      </_BaseLayoutMain>
+      </_BaseLayoutFrame>
     </_BaseLayoutRoot>
   );
 };

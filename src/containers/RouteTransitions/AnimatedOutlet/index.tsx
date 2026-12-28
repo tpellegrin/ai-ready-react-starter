@@ -1,6 +1,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   createRef,
@@ -14,24 +15,53 @@ import {
   TransitionType,
   getAccessibleDuration,
 } from 'utils/transitions/config';
+import { appConfig } from 'config';
+import { focusHeading } from 'utils/focus';
 import { useNavigation } from 'globals/context/NavigationContext';
 import { useTransition } from 'hooks/useTransition';
 import { useScrollManagement } from 'hooks/useScrollManagement';
 import { ErrorBoundary } from 'components/ErrorBoundary';
-import { _AnimatedOutletWrapper, _AnimatedOutletStage } from './styles';
+import {
+  _AnimatedOutletScroller,
+  _AnimatedOutletStage,
+  _AnimatedOutletWrapper,
+} from './styles';
+
+/**
+ * A navigation removes the link or button that started it. Without this,
+ * keyboard and screen reader users would be left at the top of the document
+ * with nothing announced. Focus moves to the new page's heading (which is
+ * read out), unless something outside the pages has it, e.g. a toast.
+ */
+const focusPage = (page: HTMLElement) => {
+  const active = document.activeElement;
+  const stage = page.parentElement;
+  const isElsewhere =
+    active && active !== document.body && !stage?.contains(active);
+  if (isElsewhere || page.contains(active)) return;
+  focusHeading(page);
+};
+
+/** What scrolls a page: its layout, or else the outlet. */
+const scrollerOf = (page: Element | null | undefined) =>
+  Array.from(
+    page?.querySelectorAll<HTMLElement>('[data-app-scroller]') ?? [],
+  ).at(-1) ?? null;
 
 /**
  * AnimatedOutlet mounts route content with CSS transitions,
  * pre-renders both exiting and entering pages to animate concurrently,
- * syncs computed transition into NavigationContext, and manages scroll.
+ * syncs computed transition into NavigationContext, and manages scroll and
+ * focus.
  */
 export const AnimatedOutlet = () => {
   const outlet = useOutlet();
   const location = useLocation();
 
-  const { setTransition, registerNavigationCommit } = useNavigation();
+  const { setTransition, registerNavigationCommit, navEpoch } = useNavigation();
   const { shouldReduceMotion } = useTransition();
-  const { scrollToTop, restoreScrollPosition } = useScrollManagement();
+  const { scrollRef, scrollToTop, restoreScrollPosition } =
+    useScrollManagement();
 
   const [hasTransitionError, setHasTransitionError] = useState(false);
   // Latch transition per navigation key to avoid mid-flight class drops
@@ -39,6 +69,10 @@ export const AnimatedOutlet = () => {
     useState<TransitionType | null>(null);
   const lastKeyRef = useRef<string | null>(null);
   const transitionClearTimeoutRef = useRef<number | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  // Whether the app opens with this page, or came from another router (sign
+  // in, sign out, a public page).
+  const isAppStartRef = useRef(navEpoch === 0);
 
   // Map of nodeRefs per transition key (required by react-transition-group in StrictMode)
   const nodeRefs = useRef(
@@ -58,6 +92,18 @@ export const AnimatedOutlet = () => {
   // or steal focus. Flow steps keep per-navigation keys (see below).
   const isFlowRoute = location.pathname.startsWith('/flow/');
   const navigationKey = isFlowRoute ? location.key : location.pathname;
+  // Use a stable key for Flow routes so top-level fade does not run within the
+  // flow; other pages are keyed by pathname (search changes stay in-page).
+  const transitionKey = isFlowRoute ? '__flow__' : location.pathname;
+
+  // The page's own name (see PageTitle), or the product's for a page without
+  // one. Read from the page: going back during a fade returns to a page that
+  // is still there, where no effect would run again.
+  useLayoutEffect(() => {
+    const page = nodeRefs.current.get(transitionKey)?.current;
+    const title = page?.querySelector<HTMLElement>('[data-document-title]');
+    document.title = title?.dataset.documentTitle ?? appConfig.appName;
+  }, [navigationKey, transitionKey]);
 
   // Latch and mirror transition when the page changes; force Fade globally
   useEffect(() => {
@@ -105,22 +151,38 @@ export const AnimatedOutlet = () => {
     registerNavigationCommit,
   ]);
 
+  // The first page has no enter transition, and may have no layout that
+  // claimed the scrolling.
+  useLayoutEffect(() => {
+    scrollRef.current ??= scrollerOf(stageRef.current);
+  }, [scrollRef]);
+
+  // The first page of a later router has no enter transition, but the reader
+  // still came from somewhere else.
+  useEffect(() => {
+    const page = stageRef.current?.firstElementChild;
+    if (!isAppStartRef.current && page instanceof HTMLElement) focusPage(page);
+  }, []);
+
   const onEnter = useCallback(
     (key: string) => {
       // Going back mid-fade re-enters the exiting node: expose it again.
       const node = nodeRefs.current.get(key)?.current;
       node?.removeAttribute('inert');
       node?.removeAttribute('aria-hidden');
+      // It did not mount again either, so it has not claimed the scrolling.
+      scrollRef.current = scrollerOf(node) ?? scrollRef.current;
       // Reset scroll on a new route unless restored during entering.
       scrollToTop();
+      if (node) focusPage(node);
     },
-    [scrollToTop],
+    [scrollRef, scrollToTop],
   );
 
   const onEntering = useCallback(() => {
-    // Restore the scroll position if this route persisted it.
-    restoreScrollPosition(location.pathname);
-  }, [restoreScrollPosition, location.pathname]);
+    // Back and Forward return to where the page was.
+    restoreScrollPosition();
+  }, [restoreScrollPosition]);
 
   const onEntered = useCallback(() => {
     setActiveTransition(null);
@@ -145,10 +207,10 @@ export const AnimatedOutlet = () => {
     [setTransition],
   );
 
-  const handleTransitionError = useCallback((error: Error) => {
-    console.error('Transition error:', error);
-    setHasTransitionError(true);
-  }, []);
+  const handleTransitionError = useCallback(
+    () => setHasTransitionError(true),
+    [],
+  );
 
   const getClassName = (base: string) => {
     // Variant is now controlled at the Stage level via data-route-transition
@@ -162,12 +224,9 @@ export const AnimatedOutlet = () => {
     '--route-transition-duration': `${getAccessibleDuration(DURATION_MS)}ms`,
   };
 
-  // Use a stable key for Flow routes so top-level fade does not run within the
-  // flow; other pages are keyed by pathname (search changes stay in-page).
-  const transitionKey = isFlowRoute ? '__flow__' : location.pathname;
-
   const content = (
     <_AnimatedOutletStage
+      ref={stageRef}
       className="routes-stage"
       data-route-transition={activeTransition ?? TransitionType.fade}
     >
@@ -188,10 +247,11 @@ export const AnimatedOutlet = () => {
             className={getClassName(TRANSITION_CLASS)}
             style={transitionStyle}
             data-testid="animated-outlet-container"
-            aria-live="polite"
             data-allow-motion
           >
-            {outlet}
+            <_AnimatedOutletScroller data-app-scroller="page">
+              {outlet}
+            </_AnimatedOutletScroller>
           </_AnimatedOutletWrapper>
         </CSSTransition>
       </TransitionGroup>

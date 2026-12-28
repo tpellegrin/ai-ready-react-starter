@@ -1,6 +1,7 @@
 import { styled, css } from 'styled-components';
 
 import { ButtonBase } from 'components/ButtonBase';
+import { LinkBase } from 'components/LinkBase';
 import { Text } from 'components/Text';
 import { onlyHoverDevice } from 'styles/media';
 import type { Props } from './types';
@@ -20,13 +21,16 @@ export const _ButtonIcon = styled.span`
   line-height: 0;
 `;
 
-export const _ButtonRoot = styled(ButtonBase)<{
+type ButtonLook = {
   $variant: Props['variant'];
   $size: Props['size'];
   $isCompact: boolean;
   $isDisabled: boolean;
   $isPending: boolean;
-}>`
+};
+
+/** The box of a button, for the element that performs or navigates. */
+const buttonLook = css<ButtonLook>`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -38,7 +42,7 @@ export const _ButtonRoot = styled(ButtonBase)<{
   gap: ${({ theme }) => theme.spacers.xs};
   width: 100%;
   border: 1px solid ${({ theme }) => theme.colors.border.default};
-  border-radius: ${({ theme }) => theme.borderRadii.full};
+  border-radius: ${({ theme }) => theme.borderRadii.button};
   position: relative;
   color: ${({ theme }) => theme.colors.text.primary};
   background-color: ${({ theme }) => theme.colors.action.secondary};
@@ -46,7 +50,7 @@ export const _ButtonRoot = styled(ButtonBase)<{
   &::after {
     position: absolute;
     inset: 0;
-    border-radius: ${({ theme }) => theme.borderRadii.full};
+    border-radius: ${({ theme }) => theme.borderRadii.button};
     opacity: 0;
     transition: ${TRANSITION_MS}ms opacity ease-in;
     content: '';
@@ -90,7 +94,8 @@ export const _ButtonRoot = styled(ButtonBase)<{
     !$isDisabled &&
     $variant === 'primary' &&
     css`
-      color: ${theme.colors.text.onDarkPrimary};
+      border-color: ${theme.colors.action.primary};
+      color: ${theme.colors.action.onPrimary};
       background-color: ${theme.colors.action.primary};
 
       &::after {
@@ -126,7 +131,8 @@ export const _ButtonRoot = styled(ButtonBase)<{
     !$isDisabled &&
     $variant === 'accent' &&
     css`
-      color: ${theme.colors.text.onDarkPrimary};
+      border-color: ${theme.colors.action.accent};
+      color: ${theme.colors.action.onAccent};
       background-color: ${theme.colors.action.accent};
 
       &::after {
@@ -134,24 +140,47 @@ export const _ButtonRoot = styled(ButtonBase)<{
       }
     `}
 
+  ${({ $isDisabled, $variant, theme }) =>
+    !$isDisabled &&
+    $variant === 'quiet' &&
+    css`
+      border-color: transparent;
+      background-color: transparent;
+
+      ${onlyHoverDevice} {
+        &:hover {
+          background-color: ${theme.colors.surface.divider};
+          box-shadow: none;
+        }
+      }
+    `}
+
   ${({ $size, theme }) =>
     $size === 'small' &&
     css`
-      min-height: ${theme.spacers.xxl};
-      padding: ${theme.spacers.xs} ${theme.spacers.md};
+      min-height: 2.25rem;
+      padding: ${theme.spacers.xxs} ${theme.spacers.md};
     `}
 
   ${({ $size, theme }) =>
     $size === 'smallTight' &&
     css`
-      min-height: ${theme.spacers.xxl};
-      padding: ${theme.spacers.xs} ${theme.spacers.xs};
+      min-height: 2.25rem;
+      padding: ${theme.spacers.xxs} ${theme.spacers.sm};
     `}
 
   ${({ $size, theme }) =>
     $size === 'medium' &&
     css`
-      min-height: calc(${theme.spacers.xxl} + ${theme.spacers.xs});
-      padding: ${theme.spacers.md};
+      min-height: 2.75rem;
+      padding: ${theme.spacers.xs} ${theme.spacers.lg};
     `}
+`;
+
+export const _ButtonRoot = styled(ButtonBase)<ButtonLook>`
+  ${buttonLook}
+`;
+
+export const _ButtonLinkRoot = styled(LinkBase)<ButtonLook>`
+  ${buttonLook}
 `;

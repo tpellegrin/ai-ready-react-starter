@@ -2,13 +2,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { copyConflicts, duplicateDestinations, runPlan } from './generator.mjs';
+import {
+  addImport,
+  copyConflicts,
+  copyFromTemplate,
+  duplicateDestinations,
+  fromTemplate,
+  runPlan,
+} from './generator.mjs';
 
 /** @typedef {import('./generator.mjs').Plan} Plan */
 
-const english = {
+const existing = {
   errors: { startup: 'The application could not start.' },
   user: { nav: { dashboard: 'Dashboard' } },
 };
@@ -16,7 +23,7 @@ const english = {
 describe('copyConflicts', () => {
   it('reports a text that would become a group', () => {
     expect(
-      copyConflicts(english, {
+      copyConflicts(existing, {
         errors: { startup: { title: 'Startup', body: 'Step' } },
       }),
     ).toEqual([
@@ -25,14 +32,14 @@ describe('copyConflicts', () => {
   });
 
   it('reports a group that would become a text', () => {
-    expect(copyConflicts(english, { user: { nav: 'Navigation' } })).toEqual([
+    expect(copyConflicts(existing, { user: { nav: 'Navigation' } })).toEqual([
       '"user.nav" is a group (user.nav.dashboard); the plan would replace it with a text',
     ]);
   });
 
   it('reports a text the plan would replace', () => {
     expect(
-      copyConflicts(english, { user: { nav: { dashboard: 'Home' } } }),
+      copyConflicts(existing, { user: { nav: { dashboard: 'Home' } } }),
     ).toEqual([
       '"user.nav.dashboard" already exists; the plan would replace its text',
     ]);
@@ -40,7 +47,7 @@ describe('copyConflicts', () => {
 
   it('accepts new keys merged into existing groups, at any depth', () => {
     expect(
-      copyConflicts(english, {
+      copyConflicts(existing, {
         errors: { review: { title: 'Review', body: 'Step' } },
         user: { nav: { reports: 'Reports' }, reports: { title: 'Reports' } },
         reports: { title: 'Reports' },
@@ -85,17 +92,139 @@ describe('duplicateDestinations', () => {
   });
 });
 
-describe('runPlan preflight', () => {
+describe('addImport', () => {
+  it('adds to the statement that imports from the module', () => {
+    expect(
+      addImport("import { a } from 'x';\nimport { b } from 'y';\n", {
+        name: 'c',
+        from: 'x',
+      }),
+    ).toBe("import { a, c } from 'x';\nimport { b } from 'y';\n");
+  });
+
+  it('adds a statement after the last import, and nothing twice', () => {
+    const once = addImport("import { a } from 'x';\n\nuse(a);\n", {
+      name: 'c',
+      from: 'z',
+    });
+    expect(once).toBe(
+      "import { a } from 'x';\nimport { c } from 'z';\n\nuse(a);\n",
+    );
+    expect(addImport(once, { name: 'c', from: 'z' })).toBe(once);
+  });
+
+  it('keeps project modules before relative ones', () => {
+    expect(
+      addImport("import { a } from 'x';\n\nimport { b } from './b';\n", {
+        name: 'c',
+        from: 'z',
+      }),
+    ).toBe(
+      "import { a } from 'x';\nimport { c } from 'z';\n\nimport { b } from './b';\n",
+    );
+  });
+
+  it('leaves type-only imports alone', () => {
+    expect(
+      addImport("import type { T } from 'x';\n", { name: 'c', from: 'x' }),
+    ).toBe("import type { T } from 'x';\nimport { c } from 'x';\n");
+  });
+});
+
+/** @param {(root: string) => void} run */
+const inTemporaryFolder = (run) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'generator-test-'));
+  try {
+    run(dir);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+};
+/** @param {string} root @param {string} file @param {string} content */
+const writeIn = (root, file, content) => {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), content);
+};
+
+describe('templates', () => {
+  it('keep the parts asked for and skip files that are empty without them', () => {
+    inTemporaryFolder((dir) => {
+      writeIn(
+        dir,
+        '__Name__/index.ts',
+        'a\n// gen:write-start\n__Name__\n// gen:write-end\n',
+      );
+      writeIn(dir, 'form.ts', '// gen:write-start\nform\n// gen:write-end\n');
+      writeIn(dir, 'messages/en-US.json', '{}');
+      const tokens = { __Name__: 'Note' };
+      expect(fromTemplate(dir, 'src', tokens)).toEqual([
+        { path: 'src/Note/index.ts', content: 'a\n' },
+      ]);
+      expect(fromTemplate(dir, 'src', tokens, { parts: ['write'] })).toEqual([
+        { path: 'src/Note/index.ts', content: 'a\nNote\n' },
+        { path: 'src/form.ts', content: 'form\n' },
+      ]);
+    });
+  });
+
+  it('translate what they can and say which names are still English', () => {
+    inTemporaryFolder((dir) => {
+      writeIn(
+        dir,
+        'messages/en-US.json',
+        '{"title":"__Title__","save?write":"Save"}',
+      );
+      writeIn(
+        dir,
+        'messages/pt-BR.json',
+        '{"title":"__Title__","save?write":"Salvar"}',
+      );
+      const tokens = { __Title__: 'Invoices', __key__: 'invoices' };
+      const options = { nouns: ['__Title__'], at: '__key__' };
+      expect(copyFromTemplate(dir, tokens, options)).toEqual({
+        'en-US': { messages: { invoices: { title: 'Invoices' } }, pending: [] },
+        'pt-BR': {
+          messages: { invoices: { title: 'Invoices' } },
+          pending: ['invoices.title'],
+        },
+      });
+      expect(
+        copyFromTemplate(dir, tokens, {
+          ...options,
+          labels: { 'pt-BR': 'Faturas' },
+          parts: ['write'],
+        })['pt-BR'],
+      ).toEqual({
+        messages: { invoices: { title: 'Faturas', save: 'Salvar' } },
+        pending: [],
+      });
+      // A language the product added: only what a label names is translated.
+      expect(
+        copyFromTemplate(dir, tokens, {
+          ...options,
+          labels: { 'fr-FR': 'Factures' },
+          parts: ['write'],
+        })['fr-FR'],
+      ).toEqual({
+        messages: { invoices: { title: 'Factures', save: 'Save' } },
+        pending: ['invoices.save'],
+      });
+    });
+  });
+});
+
+describe('runPlan', () => {
   /** @type {string} */
   let root;
-  /** @type {string[]} */
-  let errors;
-
-  /** @param {string} file @param {string} content */
-  const write = (file, content) => {
-    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    fs.writeFileSync(path.join(root, file), content);
-  };
+  const write = (/** @type {string} */ file, /** @type {string} */ content) =>
+    writeIn(root, file, content);
+  const read = (/** @type {string} */ file) =>
+    fs.readFileSync(path.join(root, file), 'utf8');
+  /** @param {string} locale */
+  const messages = (locale) =>
+    /** @type {unknown} */ (
+      JSON.parse(read(`src/i18n/locales/${locale}.json`))
+    );
   /** Every file under the root with its content. */
   const snapshot = () =>
     Object.fromEntries(
@@ -104,8 +233,12 @@ describe('runPlan preflight', () => {
       )
         .filter((file) => fs.statSync(path.join(root, file)).isFile())
         .sort()
-        .map((file) => [file, fs.readFileSync(path.join(root, file), 'utf8')]),
+        .map((file) => [file, read(file)]),
     );
+  /** @param {Record<string, unknown>} source en-US only: others copy it */
+  const english = (source) => ({
+    'en-US': { messages: source, pending: [] },
+  });
   /** @param {Partial<Plan>} overrides @returns {Plan} */
   const plan = (overrides) => ({
     title: 'user flow "errors"',
@@ -124,44 +257,26 @@ describe('runPlan preflight', () => {
     next: [],
     ...overrides,
   });
-  /** Runs the plan; a refusal (process.exit) becomes an error with its message. */
-  const attempt = (/** @type {Plan} */ candidate, dryRun = false) => {
-    try {
-      runPlan(root, candidate, { dryRun });
-      return null;
-    } catch {
-      return errors.join('\n');
-    }
-  };
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'generator-test-'));
-    errors = [];
     const json = (/** @type {unknown} */ value) =>
       `${JSON.stringify(value, null, 2)}\n`;
-    write('src/i18n/locales/en-US.json', json(english));
-    write('src/i18n/locales/es-ES.json', json(english));
+    write('package.json', '{}\n');
+    write('src/i18n/locales/en-US.json', json(existing));
+    write('src/i18n/locales/es-ES.json', json(existing));
     // A locale can differ from the source (i18n:check reports it); it is
     // checked too.
     write(
       'src/i18n/locales/pt-BR.json',
-      json({ ...english, errors: { ...english.errors, review: 'Revisão' } }),
+      json({ ...existing, errors: { ...existing.errors, review: 'Revisão' } }),
     );
     write(
       'src/globals/paths.ts',
       'export const flowPaths = {\n  // starter:gen flow-paths\n};\n',
     );
-    vi.spyOn(process, 'exit').mockImplementation((code) => {
-      throw new Error(`exit ${String(code)}`);
-    });
-    vi.spyOn(console, 'error').mockImplementation((message) => {
-      errors.push(String(message));
-    });
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
-
   afterEach(() => {
-    vi.restoreAllMocks();
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -187,59 +302,164 @@ describe('runPlan preflight', () => {
       'src/i18n/locales/pt-BR.json: "errors.review" is a text',
     ],
   ])(
-    'rejects %s in dry runs and real runs, writing nothing',
-    (_case, copy, message) => {
+    'refuses %s in dry runs and real runs, writing nothing',
+    async (_case, copy, message) => {
       const before = snapshot();
       for (const dryRun of [true, false]) {
-        errors = [];
-        const refusal = attempt(plan({ copy }), dryRun);
-        expect(refusal).toContain(message);
-        expect(refusal).toContain('Nothing was changed.');
+        const report = await runPlan(root, plan({ copy: english(copy) }), {
+          dryRun,
+        });
+        expect(report.status).toBe('refused');
+        expect(report.conflicts).toContainEqual(
+          expect.objectContaining({
+            code: 'copy',
+            message: /** @type {unknown} */ (expect.stringContaining(message)),
+          }),
+        );
         expect(snapshot()).toEqual(before);
       }
     },
   );
 
-  it('lists the conflicts of every locale in one refusal', () => {
-    const refusal = attempt(
-      plan({ copy: { errors: { startup: { title: 'Startup' } } } }),
+  it('collects every reason to refuse at once', async () => {
+    write('src/views/user/Errors/Startup/index.tsx', 'mine');
+    const { conflicts } = await runPlan(
+      root,
+      plan({
+        copy: english({ errors: { startup: { title: 'Startup' } } }),
+        edits: [
+          {
+            path: 'src/globals/paths.ts',
+            marker: 'starter:gen elsewhere',
+            insert: '',
+            description: 'something',
+          },
+        ],
+      }),
+      { dryRun: true },
     );
-    for (const locale of ['en-US', 'es-ES', 'pt-BR']) {
-      expect(refusal).toContain(
-        `src/i18n/locales/${locale}.json: "errors.startup" is a text`,
-      );
-    }
+    expect(
+      conflicts.map(({ code, path: file }) => `${code} ${file ?? ''}`),
+    ).toEqual([
+      'exists src/views/user/Errors/Startup/index.tsx',
+      'marker src/globals/paths.ts',
+      'copy src/i18n/locales/en-US.json',
+      'copy src/i18n/locales/es-ES.json',
+      'copy src/i18n/locales/pt-BR.json',
+    ]);
   });
 
-  it('rejects a plan that creates the same file twice before its first write', () => {
-    const before = snapshot();
+  it('refuses to create the same file twice', async () => {
     const step = {
       path: 'src/views/user/ReviewCheck/A1/index.tsx',
       content: '',
     };
-    for (const dryRun of [true, false]) {
-      errors = [];
-      const refusal = attempt(plan({ creates: [step, { ...step }] }), dryRun);
-      expect(refusal).toContain(
-        'src/views/user/ReviewCheck/A1/index.tsx and src/views/user/ReviewCheck/A1/index.tsx',
-      );
-      expect(refusal).toContain('Nothing was changed.');
-      expect(snapshot()).toEqual(before);
-    }
+    const report = await runPlan(
+      root,
+      plan({
+        creates: [step, { ...step, path: step.path.replace('A1', 'a1') }],
+      }),
+      { dryRun: false },
+    );
+    expect(report.conflicts).toEqual([
+      expect.objectContaining({
+        code: 'duplicate',
+        message: /** @type {unknown} */ (
+          expect.stringContaining(
+            'src/views/user/ReviewCheck/A1/index.tsx and src/views/user/ReviewCheck/a1/index.tsx',
+          )
+        ),
+      }),
+    ]);
   });
 
-  it('accepts copy that only adds keys to existing groups', () => {
-    const before = snapshot();
-    const refusal = attempt(
-      plan({
-        copy: {
-          errors: { checkout: { title: 'Checkout' } },
-          user: { nav: { reports: 'Reports' } },
+  it('applies what the dry run said, formatted, with every locale', async () => {
+    const candidate = plan({
+      copy: {
+        ...english({ errors: { checkout: { title: 'Checkout' } } }),
+        'pt-BR': {
+          messages: { errors: { checkout: { title: 'Finalização' } } },
+          pending: [],
         },
-      }),
-      true,
+      },
+      edits: [
+        ...plan({}).edits,
+        {
+          path: 'src/nav.tsx',
+          marker: 'starter:gen nav',
+          insert: 'x',
+          description: 'link it',
+          optional: 'link it by hand',
+        },
+      ],
+    });
+    const before = snapshot();
+    const preview = await runPlan(root, candidate, { dryRun: true });
+    expect(preview).toMatchObject({
+      version: 1,
+      status: 'ready',
+      creates: ['src/views/user/Errors/Startup/index.tsx'],
+      edits: [
+        {
+          path: 'src/globals/paths.ts',
+          marker: 'starter:gen flow-paths',
+          change: 'paths.flow.errors',
+        },
+      ],
+      copy: {
+        keys: ['errors.checkout.title'],
+        locales: ['en-US', 'es-ES', 'pt-BR'],
+        pending: { 'es-ES': ['errors.checkout.title'] },
+      },
+      conflicts: [],
+      manual: ['link it by hand'],
+      verify: ['pnpm validate'],
+    });
+    expect(snapshot()).toEqual(before);
+
+    const result = await runPlan(root, candidate, { dryRun: false });
+    expect(result).toEqual({ ...preview, status: 'applied' });
+    expect(read('src/views/user/Errors/Startup/index.tsx')).toBe('step;\n');
+    expect(messages('pt-BR')).toMatchObject({
+      errors: { review: 'Revisão', checkout: { title: 'Finalização' } },
+    });
+    expect(messages('es-ES')).toMatchObject({
+      errors: { checkout: { title: 'Checkout' } },
+    });
+    expect(messages('pseudo')).toMatchObject({
+      errors: { checkout: { title: 'ꞨĈĦĘĈĶØŨŦꞨ' } },
+    });
+    expect(JSON.parse(read('src/i18n/pending.json'))).toEqual({
+      'es-ES': { 'errors.checkout.title': 'Checkout' },
+    });
+  });
+
+  it('refuses code that does not parse, before writing', async () => {
+    const before = snapshot();
+    const report = await runPlan(
+      root,
+      plan({ creates: [{ path: 'src/broken.ts', content: 'const = ;' }] }),
+      { dryRun: false },
     );
-    expect(refusal).toBeNull();
+    expect(report.conflicts).toEqual([
+      expect.objectContaining({ code: 'format', path: 'src/broken.ts' }),
+    ]);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('undoes everything when a write fails half-way', async () => {
+    // A file where a folder has to be: only the write can find out.
+    write('src/views', 'not a folder');
+    const before = snapshot();
+    const report = await runPlan(
+      root,
+      plan({ copy: english({ late: { title: 'Late' } }) }),
+      { dryRun: false },
+    );
+    expect(report.status).toBe('failed');
+    expect(report.conflicts).toEqual([
+      expect.objectContaining({ code: 'write' }),
+    ]);
     expect(snapshot()).toEqual(before);
   });
 });

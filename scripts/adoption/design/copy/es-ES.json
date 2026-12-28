@@ -48,11 +48,10 @@
       "intro": "Controla y aprueba lo que gasta el equipo."
     }
   },
-  "guest": {
+  "public": {
     "pricing": {
       "title": "Precios sencillos para equipos que crecen",
       "intro": "Envía facturas, controla los gastos y cobra antes. Cambia o cancela tu plan cuando quieras.",
-      "signIn": "Iniciar sesión",
       "billing": {
         "legend": "Periodo de facturación",
         "monthly": "Mensual",

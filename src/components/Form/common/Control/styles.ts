@@ -13,7 +13,7 @@ export const _ControlBackground = styled.div<{
   pointer-events: none;
   position: absolute;
   inset: 0;
-  border-radius: ${({ theme }) => theme.borderRadii.sm};
+  border-radius: ${({ theme }) => theme.borderRadii.control};
   border: ${({ $noBorder }) =>
     $noBorder ? 'none' : '0.0625rem solid var(--control-border-color)'};
   background-color: ${({ theme, $disabled }) =>
@@ -35,6 +35,12 @@ export const _ControlContent = styled.div<{
     position: relative;
     z-index: 2;
   }
+
+  /* What Field says about the control shows on its frame. */
+  & > [aria-invalid='true'] ~ ${/* sc-selector */ _ControlBackground} {
+    --control-border-color: ${({ theme }) =>
+      theme.colors.feedback.error.border};
+  }
 `;
 
 export const _ControlRoot = styled.div<{
@@ -43,7 +49,7 @@ export const _ControlRoot = styled.div<{
   $isDisabled?: boolean | undefined;
   $noBorder?: boolean | undefined;
 }>`
-  --control-border-color: ${({ theme }) => theme.colors.border.default};
+  --control-border-color: ${({ theme }) => theme.colors.border.control};
   --control-bg: ${({ theme }) => theme.colors.action.secondary};
 
   display: block;
@@ -73,6 +79,9 @@ export const _ControlRoot = styled.div<{
 
   &:focus-within ${/* sc-selector */ _ControlBackground} {
     border-color: var(--control-border-color);
+
+    /* High-contrast modes drop shadows but paint any outline. */
+    outline: ${({ theme }) => theme.focus.ringWidth} solid transparent;
     box-shadow: 0 0 0 ${({ theme }) => theme.focus.ringWidth}
       ${({ theme }) => theme.colors.border.focus};
   }
@@ -96,8 +105,8 @@ export const _ControlAdornment = styled.div<{ $position: 'start' | 'end' }>`
 
   ${({ $position, theme }) =>
     $position === 'start'
-      ? `margin-right: ${theme.spacers.xs};`
-      : `margin-left: ${theme.spacers.xs};`}
+      ? `padding-inline-start: ${theme.spacers.sm};`
+      : `padding-inline-end: ${theme.spacers.sm};`}
 `;
 
 export const _ControlSuffix = styled.div`
@@ -109,6 +118,11 @@ export const _ControlSuffix = styled.div`
   & > * {
     pointer-events: none;
   }
+`;
+
+/** iOS zooms the page into a focused field with smaller text than 16px. */
+const readableOnTouch = css`
+  font-size: max(1rem, ${({ theme }) => theme.fontSizes.body});
 `;
 
 export const _ControlField = styled.input<{
@@ -126,6 +140,11 @@ export const _ControlField = styled.input<{
   color: ${({ theme }) => theme.colors.text.primary};
   cursor: inherit;
 
+  /* A choice longer than its select ends in "…", not in half a letter. */
+  &:is(select) {
+    text-overflow: ellipsis;
+  }
+
   /* Remove native spin buttons in Chrome, Safari, Edge (WebKit/Blink) */
   &[type='number']::-webkit-outer-spin-button,
   &[type='number']::-webkit-inner-spin-button {
@@ -139,7 +158,7 @@ export const _ControlField = styled.input<{
   }
 
   &::placeholder {
-    color: ${({ theme }) => theme.colors.text.disabled};
+    color: ${({ theme }) => theme.colors.text.tertiary};
     opacity: 1;
   }
 
@@ -147,23 +166,27 @@ export const _ControlField = styled.input<{
     color: ${({ theme }) => theme.colors.text.tertiary};
   }
 
+  ${typography.bodyMd}
+
   ${({ $size, $multiline }) =>
     $multiline
       ? css`
-          ${typography.bodyMd};
-          resize: none;
-          line-height: 1.4;
-          min-height: 3.25rem;
+          ${readableOnTouch}
+          resize: vertical;
+          min-height: 5rem;
+          padding-block: ${({ theme }) => theme.spacers.xs};
         `
       : $size === 'small'
         ? css`
-            ${typography.bodyMd};
-            /* The native field is the touch target: WCAG 2.2 minimum (24px). */
-            height: 1.5rem;
+            height: 2.25rem;
+
+            @media (pointer: coarse) {
+              ${readableOnTouch}
+            }
           `
         : css`
-            ${typography.headingSm};
-            height: 2.375rem;
+            ${readableOnTouch}
+            height: 2.75rem;
           `}
 
   &:active ~ ${/* sc-selector */ _ControlBackground} {

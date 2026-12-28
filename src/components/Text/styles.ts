@@ -23,6 +23,8 @@ export const _TextRoot = styled.p<{
     `}
 
   a {
+    color: ${({ $color, theme }) =>
+      $color?.startsWith('onDark') ? 'inherit' : theme.colors.text.link};
     text-decoration: underline;
   }
 

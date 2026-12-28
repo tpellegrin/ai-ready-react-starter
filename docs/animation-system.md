@@ -21,7 +21,7 @@ Core principles:
 - Accessibility during transitions
   - Exiting content is never exposed to assistive technology: the flow exit overlay and the fading-out page in `AnimatedOutlet` are `inert` + `aria-hidden` until removed (a page that re-enters mid-fade is exposed again), so a page never presents two `main` landmarks.
   - Non-flow pages are keyed by pathname: search-only changes (filters) neither remount the page nor move focus.
-  - `prefers-reduced-motion` clamps durations to ≤100 ms and disables reveals; `e2e/production/accessibility.spec.ts` verifies no movement longer than 100 ms remains, on pages and flow steps, (with a control test that proves the measurement works).
+  - `prefers-reduced-motion` clamps durations to ≤100 ms and disables reveals; the end-to-end tests verify that no movement longer than 100 ms remains, on pages and flow steps (with a control test that proves the measurement works).
 
 ### Terminology
 
@@ -92,38 +92,18 @@ Core principles:
 - Hooks:
   - `/src/hooks/useFlipLayout.ts`
 - Router mount point:
-  - `/src/containers/AppRouter.tsx`
-  - `/src/containers/App.tsx`
+  - `/src/containers/routing/buildRouteObjects.tsx`
 
 Usage examples:
 
-- `/src/views/guest/Welcome/...` (uses `FromBelowReveal`)
+- `pnpm catalog --task motion`
 
 ### Component Reference
 
-#### AppRouter (mount point for route animation shells)
+#### Route tree (mount point for route animation shells)
 
-- Path: `/src/containers/AppRouter.tsx`
-- Role: Declares the router tree; mounts `AnimatedOutlet` at root and nests flow routes under `CenterTransitionShell`.
-- Key snippet:
-
-```tsx
-// /src/containers/AppRouter.tsx
-return createBrowserRouter([
-  {
-    path: '/',
-    element: <AnimatedOutlet />, // non-flow: CSS page transitions (fade-only)
-    children: [
-      ...nonFlowChildren,
-      {
-        path: 'flow',
-        element: <CenterTransitionShell />, // flow: center-only dual slide
-        children: flowChildren,
-      },
-    ],
-  },
-]);
-```
+- Path: `/src/containers/routing/buildRouteObjects.tsx`
+- Role: builds the tree of every router: `AnimatedOutlet` at the root (page fades), and `CenterTransitionShell` around the routes under `/flow/` (center slides).
 
 #### AnimatedOutlet (non‑flow page transitions)
 
@@ -139,7 +119,7 @@ return createBrowserRouter([
 >
   <TransitionGroup component={null}>
     <CSSTransition
-      key={transitionKey} // '__flow__' for flow; location.key otherwise
+      key={transitionKey} // '__flow__' for flow; location.pathname otherwise
       nodeRef={getNodeRef(transitionKey)}
       timeout={getAccessibleDuration(DURATION_MS)}
       classNames={TRANSITION_CLASS}
@@ -152,10 +132,9 @@ return createBrowserRouter([
         className={getClassName(TRANSITION_CLASS)}
         style={transitionStyle}
         data-testid="animated-outlet-container"
-        aria-live="polite"
         data-allow-motion
       >
-        {outlet}
+        <Scroller data-app-scroller="page">{outlet}</Scroller>
       </Wrapper>
     </CSSTransition>
   </TransitionGroup>
@@ -170,15 +149,21 @@ export const Stage = styled.div`
   --route-transition-duration: ${TRANSITIONS.duration.default}ms;
   position: relative;
   width: 100%;
-  min-height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   contain: layout paint;
   isolation: isolate;
 `;
 
+export const Scroller = styled.div`
+  height: 100%;
+  overflow: hidden auto;
+`;
+
 export const Wrapper = styled.div`
   position: relative;
   width: 100%;
+  height: 100%; /* also during the transition: the page must not jump after it */
   contain: layout paint;
   isolation: isolate;
   will-change: transform, opacity;
@@ -209,8 +194,9 @@ export const Wrapper = styled.div`
   - `Stage` persists.
   - `TransitionGroup` mounts the entering `Wrapper` and retains the exiting `Wrapper` during exit; after exit completes the exiting child is unmounted. We do not pass `mountOnEnter`/`unmountOnExit` to `CSSTransition`; default behavior applies.
 - Keys and flow paths:
-  - For non‑flow routes, `key={location.key}` produces a new `Wrapper` per navigation (intentional page remount).
+  - For non‑flow routes, `key={location.pathname}` produces a new `Wrapper` per page; a changed search stays on the page.
   - For flow routes, `transitionKey === '__flow__'` keeps the top‑level wrapper stable so only the center content animates inside the flow shell (no top‑level fade inside flows). Because onExited won’t fire for a stable key, a timeout clears the latched transition in `NavigationContext`.
+- Scrolling: a layout scrolls its page (`MainLayout`, `SiteLayout`, `FlowLayout`). A page without one scrolls in the outlet's `Scroller`, so nothing that is taller than the window is ever out of reach.
 - Motion config: Fade (`opacity`) by policy; duration via `--route-transition-duration` local inline style.
 - Reduced motion: `&.transition-status--reduced-motion` removes transforms and shortens duration.
 
@@ -632,8 +618,8 @@ export const _ProgressValue = styled.div.attrs({ 'data-allow-width': true })<{
 To ensure single‑play animations, the following invariants must hold.
 
 - Stable mounts (must not remount across a navigation step):
-  - App shell: `.app-root`, `NavigationProvider`, `ProgressBarProvider` (`/src/containers/App.tsx`).
-  - Router shells: `AnimatedOutlet` (root), `CenterTransitionShell` (for `/flow/*`) (`/src/containers/AppRouter.tsx`).
+  - App shell: `.app-root`, `NavigationProvider`, `ProgressBarProvider` (`/src/containers/AppProviders.tsx`, `/src/containers/App.tsx`).
+  - Router shells: `AnimatedOutlet` (root), `CenterTransitionShell` (for `/flow/*`) (`/src/containers/routing/buildRouteObjects.tsx`).
   - Layout: `MainLayout`, `BaseLayout` regions (`_BaseLayoutRoot/Main/Header/Content/Footer`).
   - Flow center transition: `_CenterOnlyTransitionRoot` and `Scene(active)` (`/src/containers/RouteTransitions/CenterOnlyTransition/...`).
   - Page center content wrapper: `LayoutTransitionContainer` with `data-center-content` inside `FlowLayout`.
@@ -652,9 +638,9 @@ To ensure single‑play animations, the following invariants must hold.
 #### Non‑flow route transitions
 
 ```
-AppRouter → AnimatedOutlet → Stage → TransitionGroup
+Router → AnimatedOutlet → Stage → TransitionGroup
                                 └─ CSSTransition(key) → Wrapper (data-allow-motion)
-                                           └─ route element
+                                           └─ Scroller → route element
 Mount: Stage persistent; Wrapper remounts per route (non-flow).
 Trigger: CSS class changes from CSSTransition. Variant: fade-only.
 Props active: --route-transition-duration; data-allow-motion.
@@ -663,7 +649,7 @@ Props active: --route-transition-duration; data-allow-motion.
 #### Flow center transitions
 
 ```
-AppRouter → CenterTransitionShell → MainLayout (persistent header/footer)
+Router → CenterTransitionShell → MainLayout (persistent header/footer)
                                    └─ CenterAnimatedOutlet
                                       └─ CenterOnlyTransition
                                          ├─ _CenterOnlyTransitionRoot (persistent; height lock during transition)
@@ -763,8 +749,8 @@ Example (combine opt‑in with local timing variables):
   JSX (`eslint.config.js`). Fixtures in `pnpm arch:check` prove both.
 - Other styling systems (Tailwind, Emotion, CSS files) are rejected by
   `no-restricted-imports`, so their transition utilities cannot appear.
-- Reduced motion is measured end to end (`e2e/production/accessibility.spec.ts`,
-  with a control test), and flow transitions are tested with and without
+- Reduced motion is measured end to end (`longestMotion` in
+  `e2e/fixtures.ts`, with a control test), and flow transitions are tested with and without
   Strict Mode (unit) and on the dev server (`e2e/dev`).
 - Not machine-checked: whether a new animated element opts in with the
   right `data-allow-*` variant and clears `will-change` after it settles —
@@ -772,7 +758,7 @@ Example (combine opt‑in with local timing variables):
 
 ### Usage Map
 
-- `AnimatedOutlet`: mounted at root router (`/src/containers/AppRouter.tsx` → `element: <AnimatedOutlet />`).
+- `AnimatedOutlet`: the root element of every router (`buildRouteObjects.tsx`).
   - Non‑flow routes are its children; flow routes live under `CenterTransitionShell`. Runtime policy for non‑flow: fade‑only.
 - `CenterAnimatedOutlet` → `CenterOnlyTransition`: used within `CenterTransitionShell` to animate center content only.
 - `FlowLayout`: marks center content (`data-center-content`) and publishes header/footer into shell (role‑gated).
@@ -781,28 +767,14 @@ Example (combine opt‑in with local timing variables):
 
 ### Initialization & Global Concerns
 
-- App providers & clamp scope:
-
-```tsx
-// /src/containers/App.tsx
-<ThemeProvider theme={base}>
-  <GlobalStyle />
-  <FontStyles />
-  <div className="app-root">
-    <NavigationProvider>
-      <ProgressBarProvider>
-        <AppRouter />
-      </ProgressBarProvider>
-    </NavigationProvider>
-  </div>
-</ThemeProvider>
-```
+- App providers & clamp scope: `AppProviders` (`/src/containers/AppProviders.tsx`)
+  renders the theme and `GlobalStyle`, which holds the clamp, around everything.
 
 - `NavigationContext` exposes:
   - `nextTransitionRef` (one‑shot intent consumed by `useFlowCenterDirection`).
   - `transition` (top‑level transition state for non‑flow CSS fades, also used for scroll timing in `BaseLayout`).
   - `setNextTransitionIntent(null)` is called after key latch in `CenterAnimatedOutlet`.
-  - `scrollRef` registered by `BaseLayout` to the real scroller; used by `CenterOnlyTransition` to height‑lock.
+  - `scrollRef` registered by the layout, or by `AnimatedOutlet` for a page without one, to the real scroller; used by `CenterOnlyTransition` to height‑lock.
 - Timing tokens & reduced motion:
   - `TRANSITIONS.duration/easing/delay` come from `/src/utils/transitions/config.ts`.
   - `getAccessibleDuration()` clamps durations when reduced motion is active.

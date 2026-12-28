@@ -11,9 +11,9 @@ specific beats long and vague.
 ## Context
 
 - Feature/area: <src/features/... or view>
-- Related docs: <docs/routing.md, docs/recipes/..., ADR>
+- What exists for it: <`pnpm catalog --task "…"`, docs/recipes/..., ADR>
 - Constraints: <must keep X; must not add dependencies; copy in all locales>
-- References (optional): <design/<task>/references/\*.png, with their roles; follow docs/recipes/compose-from-images.md>
+- Looks (optional): <design/<task>/references/\*.png with their roles (docs/recipes/compose-from-images.md), or who it is for and how it should feel (docs/recipes/design-from-brief.md)>
 
 ## Acceptance
 
@@ -29,7 +29,8 @@ specific beats long and vague.
 ## Verification
 
 - [ ] `pnpm validate` (and `pnpm verify` for routing, session or UI behavior)
-- [ ] Scaffolded with `pnpm gen …` where it applies; checked `pnpm catalog` before adding components
+- [ ] Asked `pnpm catalog --task` first; generated with `pnpm gen …` where it applies
+- [ ] Looked at the page: phone, keyboard, longest language
 - [ ] Docs updated if a pattern changed
 ```
 

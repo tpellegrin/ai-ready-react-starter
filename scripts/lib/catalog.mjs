@@ -47,6 +47,53 @@ const listFiles = (dir) =>
     : [];
 
 /**
+ * Where the public building blocks are. Reads folders only: quick enough to
+ * ask for a name.
+ * @param {string} root
+ * @returns {Array<Pick<Entry, 'name' | 'kind' | 'importPath' | 'folder'>>}
+ */
+export const listBlocks = (root) => {
+  /** Folders with an index file under `dir` (components and nested ones). */
+  const componentFolders = (/** @type {string} */ dir) =>
+    listFiles(path.join(root, dir))
+      .filter((file) => /[\\/]index\.tsx?$/.test(file))
+      .map((file) => path.dirname(file));
+  const subfolders = (/** @type {string} */ dir) =>
+    fs.existsSync(path.join(root, dir))
+      ? fs
+          .readdirSync(path.join(root, dir), { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => path.join(root, dir, entry.name))
+      : [];
+  const block =
+    (/** @type {Entry['kind']} */ kind) => (/** @type {string} */ full) => {
+      const folder = path.relative(root, full);
+      return {
+        name: path.basename(folder),
+        kind,
+        importPath: folder
+          .split(path.sep)
+          .join('/')
+          .replace(/^src\//, ''),
+        folder,
+      };
+    };
+
+  return [
+    ...componentFolders('src/components').map(block('component')),
+    ...[
+      'src/containers/Layouts',
+      'src/containers/RouteTransitions',
+      // Page shells shared by a view group (e.g. UserPageLayout).
+      ...subfolders('src/views').map((group) =>
+        path.relative(root, path.join(group, 'common')),
+      ),
+    ].flatMap((dir) => componentFolders(dir).map(block('layout'))),
+    ...subfolders('src/features').map(block('feature')),
+  ];
+};
+
+/**
  * Every public building block of the project at `root`, sorted by kind and
  * name.
  * @param {string} root
@@ -76,12 +123,6 @@ export const loadCatalog = (root) => {
     options: { ...parsed.options, noEmit: true },
   });
   const checker = program.getTypeChecker();
-
-  /** Folders with an index file under `dir` (components and nested ones). */
-  const componentFolders = (/** @type {string} */ dir) =>
-    listFiles(path.join(root, dir))
-      .filter((file) => /[\\/]index\.tsx?$/.test(file))
-      .map((file) => path.dirname(file));
 
   /** @param {ts.Symbol} symbol */
   const docOf = (symbol) =>
@@ -187,10 +228,11 @@ export const loadCatalog = (root) => {
     fs.existsSync(path.join(root, file)),
   ).map((file) => [file, fs.readFileSync(path.join(root, file), 'utf8')]);
 
-  /** @param {string} folder @param {Entry['kind']} kind @returns {Entry | null} */
-  const describe = (folder, kind) => {
+  /** @param {ReturnType<typeof listBlocks>[number]} block @returns {Entry | null} */
+  const describe = ({ name, kind, importPath, folder }) => {
+    const full = path.join(root, folder);
     const index = ['index.tsx', 'index.ts']
-      .map((name) => path.join(folder, name))
+      .map((file) => path.join(full, file))
       .find((file) => fs.existsSync(file));
     const source = index && program.getSourceFile(index);
     if (!index || !source) return null;
@@ -200,10 +242,9 @@ export const loadCatalog = (root) => {
           .getExportsOfModule(moduleSymbol)
           .map((symbol) => describeExport(symbol, source))
       : [];
-    const files = fs.readdirSync(folder).map((file) => path.join(folder, file));
-    const name = path.basename(folder);
+    const files = fs.readdirSync(full).map((file) => path.join(full, file));
     const own = (/** @type {string} */ file) =>
-      file.startsWith(`${folder}${path.sep}`);
+      file.startsWith(`${full}${path.sep}`);
     const usedBy = [...(importers.get(index) ?? [])]
       .filter((file) => !own(file))
       .map(rel)
@@ -211,16 +252,13 @@ export const loadCatalog = (root) => {
     return {
       name,
       kind,
-      importPath: rel(folder)
-        .split(path.sep)
-        .join('/')
-        .replace(/^src\//, ''),
-      folder: rel(folder),
+      importPath,
+      folder,
       exports,
       stories: files
         .filter((file) => file.endsWith('.stories.tsx'))
         .map((file) => ({ file: rel(file), title: storyTitle(file) })),
-      tests: listFiles(folder)
+      tests: listFiles(full)
         .filter((file) => /\.test\.tsx?$/.test(file))
         .map(rel),
       usedBy,
@@ -230,30 +268,8 @@ export const loadCatalog = (root) => {
     };
   };
 
-  const subfolders = (/** @type {string} */ dir) =>
-    fs.existsSync(path.join(root, dir))
-      ? fs
-          .readdirSync(path.join(root, dir), { withFileTypes: true })
-          .filter((entry) => entry.isDirectory())
-          .map((entry) => path.join(root, dir, entry.name))
-      : [];
-
-  return [
-    ...componentFolders('src/components').map((folder) =>
-      describe(folder, 'component'),
-    ),
-    ...[
-      'src/containers/Layouts',
-      'src/containers/RouteTransitions',
-      // Page shells shared by a view group (e.g. UserPageLayout).
-      ...subfolders('src/views').map((group) =>
-        path.relative(root, path.join(group, 'common')),
-      ),
-    ].flatMap((dir) =>
-      componentFolders(dir).map((folder) => describe(folder, 'layout')),
-    ),
-    ...subfolders('src/features').map((folder) => describe(folder, 'feature')),
-  ]
+  return listBlocks(root)
+    .map(describe)
     .filter((entry) => entry !== null)
     .sort(
       (a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name),

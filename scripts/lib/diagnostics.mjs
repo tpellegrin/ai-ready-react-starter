@@ -137,10 +137,10 @@ export const vitest = ({ root, log, artifact }) => {
     }
   }
   for (const [, metric, actual, scope, floor] of stripAnsi(log).matchAll(
-    /ERROR: Coverage for (\w+) \(([\d.]+)%\) does not meet (?:"(.+?)" )?threshold \(([\d.]+)%\)/g,
+    /ERROR: Coverage for (\w+) \(([\d.]+)%\) does not meet (?:"(.+?)"|global) threshold \(([\d.]+)%\)/g,
   )) {
     diagnostics.push({
-      file: scope ?? 'global',
+      file: scope ?? 'all files',
       rule: 'coverage',
       message: `${metric} ${actual}% is below the ${floor}% floor: add tests for the uncovered code (never lower the floor to pass).`,
     });
@@ -215,6 +215,15 @@ export const parsers = {
   playwright,
   markedLines,
 };
+
+/**
+ * What a passing step wants people to know: lines "note: …" (or
+ * "[tool] note: …"). @param {string} log
+ */
+export const logNotes = (log) =>
+  [...log.matchAll(/^(?:\[[\w:-]+\] )?note: (.+)$/gm)].map(
+    (match) => match[1] ?? '',
+  );
 
 /** Last non-empty lines of a log, for failures no parser understood. */
 export const logTail = (/** @type {string} */ log, lines = 20) =>

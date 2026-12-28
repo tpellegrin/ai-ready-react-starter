@@ -171,6 +171,37 @@ describe('pnpm design init', () => {
     ]);
   });
 
+  it('starts from a request in words, without making up an image', async () => {
+    const project = createProject();
+    cleanups.push(project.cleanup);
+    const brief = 'A page that explains our repairs';
+    const result = await initTask({
+      root: project.root,
+      task: 'repairs-page',
+      images: [],
+      brief,
+    });
+    expect(result).toMatchObject({ ok: true, copied: [], problems: [] });
+    const plan = /** @type {unknown} */ (
+      JSON.parse(project.read('design/repairs-page/plan.json'))
+    );
+    expect(plan).toMatchObject({
+      request: { summary: brief },
+      references: [],
+      brief: { audience: null, task: null, motion: null },
+    });
+
+    const before = project.snapshot();
+    const again = await initTask({
+      root: project.root,
+      task: 'repairs-page',
+      images: [],
+      brief: 'Another one',
+    });
+    expect(again.ok).toBe(false);
+    expect(project.snapshot()).toBe(before);
+  });
+
   it('never overwrites: an existing plan stays as it is and new references are only proposed', async () => {
     const { root, write, read } = project();
     write('inbox/a.png', DESKTOP);

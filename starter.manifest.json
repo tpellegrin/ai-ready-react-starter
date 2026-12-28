@@ -1,9 +1,9 @@
 {
-  "$comment": "Provenance and adoption map for this starter. `pnpm adopt` reads the groups below and records under `adoption` what it removed, when, and the starter commit the project started from (`starterRevision`). `adoption: null` means this is the starter itself; once set, it is a product built from it (see AGENTS.md). Keep this file in adopted projects.",
+  "$comment": "What this repository is (scripts/lib/project.mjs reads it). `adoption: null` means the starter itself; `pnpm adopt` records a product there: when, the profile, the groups it removed, the starter release (and commit, when git can prove it) and the project's own commit at that moment. `groups` lists what adoption can remove; starter.baseline.json proves it is unchanged. Keep both files in adopted projects (docs/adoption.md).",
   "starter": {
     "name": "ai-ready-react-starter",
     "source": "https://github.com/tpellegrin/ai-ready-react-starter",
-    "version": "1.0.0-rc.1"
+    "version": "1.0.0-rc.2"
   },
   "groups": {
     "demo": {
@@ -12,6 +12,7 @@
       "delete": [
         "src/demo",
         ".env.demo",
+        "performance-budgets.demo.json",
         ".github/workflows/deploy-pages.yml",
         "e2e/demo"
       ],
@@ -36,6 +37,118 @@
         "user.dashboard.resourcesLink",
         "demoHub.entries.resources"
       ]
+    },
+    "session": {
+      "description": "Accounts: checking the session, sign-in, onboarding, protected pages and their navigation.",
+      "delete": [
+        "src/auth",
+        "src/guards",
+        "src/api/csrf.ts",
+        "src/api/csrf.test.ts",
+        "src/containers/App.tsx",
+        "src/containers/AppRouter.tsx",
+        "src/containers/AppRouter.guards.test.tsx",
+        "src/containers/AppRouter.hash.test.tsx",
+        "src/containers/AppRouter.integration.test.tsx",
+        "src/containers/AppRouter.public.test.tsx",
+        "src/containers/AppRouter.test.tsx",
+        "src/containers/sessionBoundary.test.tsx",
+        "src/containers/session",
+        "src/containers/composition/createApp.tsx",
+        "src/containers/composition/createAuthAdapter.ts",
+        "src/containers/routing/UnknownRoute.tsx",
+        "src/containers/routing/routerSession.ts",
+        "src/containers/routing/routerSession.test.ts",
+        "src/containers/routing/routeTable.ts",
+        "src/containers/routing/types.ts",
+        "src/containers/routing/unknownRoutePolicy.ts",
+        "src/globals/navigation/returnTo.ts",
+        "src/globals/navigation/returnTo.test.ts",
+        "src/mocks/session.ts",
+        "src/mocks/session.test.ts",
+        "src/test/app.tsx",
+        "src/test/auth.ts",
+        "src/views/guest",
+        "src/views/onboarding",
+        "src/views/user",
+        "src/views/system/SessionUnavailable",
+        "src/views/public/common/AccountLink",
+        "e2e/session.ts",
+        "e2e/production/accessibility.spec.ts",
+        "e2e/production/app.spec.ts",
+        "e2e/production/flows.spec.ts",
+        "e2e/subpath/deep-links.spec.ts",
+        "e2e/dev/strict-mode.spec.ts",
+        "docs/session-lifecycle.md",
+        "docs/recipes/real-auth-adapter.md",
+        "scripts/catalog/examples/signed-in-user.tsx",
+        "scripts/architecture/fixtures/auth-adapter-uses-storage.ts"
+      ],
+      "packageScripts": [],
+      "i18nKeys": [
+        "auth",
+        "onboarding",
+        "user",
+        "errors.session",
+        "public.nav.signIn",
+        "public.nav.openApp"
+      ]
+    },
+    "welcome": {
+      "description": "The start page of signed-out visitors (Welcome) and the dashboard at \"/\". With public pages, \"/\" is a public Home page and the dashboard moves to /app.",
+      "delete": ["src/views/guest/Welcome", "e2e/production/welcome.spec.ts"],
+      "packageScripts": [],
+      "i18nKeys": ["app.welcome"]
+    },
+    "maintenance": {
+      "description": "What only the starter itself can run: adoption in temporary copies, the ownership baseline and the evaluation. Removed with the first adoption.",
+      "delete": [
+        "docs/evaluation.md",
+        "scripts/adoption-baseline.mjs",
+        "scripts/adoption/design/README.md",
+        "scripts/adoption/design/copy",
+        "scripts/adoption/design/evidence",
+        "scripts/adoption/design/files",
+        "scripts/adoption/design/overlay.json",
+        "scripts/adoption/design/sources",
+        "scripts/adoption/harness.mjs",
+        "scripts/adoption/invoices.mjs",
+        "scripts/adoption/lifecycle.mjs",
+        "scripts/adoption/mixed",
+        "scripts/adoption/mixed.mjs",
+        "scripts/adoption/product",
+        "scripts/adoption/website",
+        "scripts/adoption/website.mjs",
+        "scripts/check-adoption.mjs",
+        "scripts/eval.mjs",
+        "scripts/evaluation",
+        "scripts/lib/design/proof.mjs",
+        "scripts/lib/overlay.mjs",
+        "scripts/lib/overlay.test.mjs",
+        "scripts/profiles"
+      ],
+      "packageScripts": ["adopt:check", "adopt:baseline", "eval"],
+      "i18nKeys": []
+    }
+  },
+  "profiles": {
+    "application": {
+      "description": "A signed-in application (the default): visitors sign in, \"/\" is the dashboard.",
+      "removes": [],
+      "keeps": ["session", "welcome"],
+      "files": []
+    },
+    "public": {
+      "description": "A website everyone can open: no accounts, no session check, no API needed.",
+      "removes": ["demo", "reference", "session", "welcome"],
+      "keeps": [],
+      "files": ["scripts/profiles/shared", "scripts/profiles/public"]
+    },
+    "mixed": {
+      "description": "Public pages at \"/\" beside a signed-in application at /app.",
+      "removes": ["demo", "welcome"],
+      "keeps": ["session"],
+      "files": ["scripts/profiles/shared", "scripts/profiles/mixed"]
     }
   },
   "adoption": null

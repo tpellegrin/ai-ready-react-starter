@@ -4,56 +4,106 @@ import { z } from 'zod';
 import { appConfig } from 'config';
 import { consumeFault } from 'mocks/faults';
 
-import { invoiceFixtures } from './fixtures';
+import { canDelete, canEdit, INVOICE_FORM_STATUSES } from '../model';
+
+import { isOnHold } from './customers';
+import { invoiceDb } from './db';
 
 const base = `${appConfig.apiBaseUrl}/invoices`;
 
-const serverError = () =>
+const problem = (status: number, errors?: Record<string, string[]>) =>
   HttpResponse.json(
-    { title: 'Server error', status: 500 },
-    { status: 500, headers: { 'Content-Type': 'application/problem+json' } },
+    { title: `Problem ${status}`, status, errors },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
   );
 
-const inputSchema = z.object({ name: z.string(), amount: z.number() });
+/** What the server checks, independently of the form. */
+const inputSchema = z.object({
+  customerId: z
+    .string()
+    .min(1, 'required')
+    .refine((id) => !isOnHold(id), 'onHold'),
+  subject: z.string().trim().min(1, 'required').max(120, 'tooLong'),
+  amountCents: z.number().int('invalid').min(1, 'min'),
+  issuedOn: z.iso.date('invalid'),
+  dueOn: z.iso.date('invalid'),
+  status: z.enum(INVOICE_FORM_STATUSES, 'invalid'),
+});
+
+const parseInput = async (request: Request) => {
+  const parsed = inputSchema.safeParse(await request.json());
+  if (parsed.success) return { input: parsed.data };
+  const errors: Record<string, string[]> = {};
+  for (const issue of parsed.error.issues) {
+    const field = String(issue.path[0] ?? 'form');
+    errors[field] = [...(errors[field] ?? []), issue.message];
+  }
+  return { error: problem(422, errors) };
+};
 
 /**
- * Mock endpoints for this feature (dev, tests). Creating is stateless: the
- * list keeps its fixtures, and tests that need the refreshed list answer it
- * themselves.
+ * Mock endpoints for this feature (dev, demo build, tests, stories). Each
+ * can fail once on purpose: injectFault('invoices.list').
  */
 export const invoiceHandlers = [
-  http.get(base, async () => {
+  http.get(base, async ({ request }) => {
     await delay();
-    if (consumeFault('invoices.list')) return serverError();
-    return HttpResponse.json({ items: invoiceFixtures });
+    if (consumeFault('invoices.list')) return problem(500);
+    const query = new URL(request.url).searchParams;
+    return HttpResponse.json(
+      invoiceDb.page({
+        q: query.get('q') ?? '',
+        status: query.get('status'),
+        sort: query.get('sort') ?? '',
+        page: Number(query.get('page') ?? 1),
+        pageSize: Number(query.get('pageSize') ?? 10),
+      }),
+    );
   }),
+
+  http.get(`${base}/:id`, async ({ params }) => {
+    await delay();
+    if (consumeFault('invoices.record')) return problem(500);
+    const record = invoiceDb.find(String(params.id));
+    return record ? HttpResponse.json(record) : problem(404);
+  }),
+
   http.post(base, async ({ request }) => {
     await delay();
-    if (consumeFault('invoices.create')) return serverError();
-    const input = inputSchema.safeParse(await request.json());
-    if (!input.success) {
-      return HttpResponse.json(
-        { errors: { name: ['invalid'] } },
-        { status: 422 },
-      );
-    }
-    // Like a real API, the server has the last word on validation.
-    const name = input.data.name.toLowerCase();
-    if (
-      invoiceFixtures.some((invoice) => invoice.name.toLowerCase() === name)
-    ) {
-      return HttpResponse.json(
-        { errors: { name: ['taken'] } },
-        { status: 422 },
-      );
-    }
+    if (consumeFault('invoices.save')) return problem(500);
+    const { input, error } = await parseInput(request);
+    if (error) return error;
+    return HttpResponse.json(invoiceDb.create(input), { status: 201 });
+  }),
+
+  http.put(`${base}/:id`, async ({ request, params }) => {
+    await delay();
+    if (consumeFault('invoices.save')) return problem(500);
+    const id = String(params.id);
+    const current = invoiceDb.find(id);
+    if (!current) return problem(404);
+    if (!canEdit(current)) return problem(409);
+    const { input, error } = await parseInput(request);
+    if (error) return error;
+    return HttpResponse.json(invoiceDb.update(id, input));
+  }),
+
+  http.delete(`${base}/:id`, async ({ params }) => {
+    await delay();
+    if (consumeFault('invoices.delete')) return problem(500);
+    const current = invoiceDb.find(String(params.id));
+    if (!current) return problem(404);
+    if (!canDelete(current)) return problem(409);
+    invoiceDb.remove(current.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${appConfig.apiBaseUrl}/customers`, async ({ request }) => {
+    await delay();
+    if (consumeFault('customers.search')) return problem(500);
+    const query = new URL(request.url).searchParams;
     return HttpResponse.json(
-      {
-        id: 'invoices-new',
-        name: input.data.name,
-        updatedAt: '2026-03-01T10:00:00.000Z',
-      },
-      { status: 201 },
+      invoiceDb.customers(query.get('q') ?? '', Number(query.get('limit'))),
     );
   }),
 ];

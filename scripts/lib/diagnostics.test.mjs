@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import {
+  logNotes,
   eslintJson,
   formatDiagnostic,
   logTail,
@@ -122,12 +123,15 @@ describe('diagnostics parsers', () => {
         },
       ],
     });
-    const log =
-      'ERROR: Coverage for functions (86.2%) does not meet "src/api/**" threshold (92%)';
+    const log = [
+      'ERROR: Coverage for lines (74.24%) does not meet global threshold (79%)',
+      'ERROR: Coverage for functions (86.2%) does not meet "src/api/**" threshold (92%)',
+    ].join('\n');
     expect(vitest({ root, log, artifact: file }).map(formatDiagnostic)).toEqual(
       [
         'src/a.test.ts:5 test: a › adds: AssertionError: expected 2 to be 3',
         'src/b.test.ts test: SyntaxError: Unexpected token',
+        'all files coverage: lines 74.24% is below the 79% floor: add tests for the uncovered code (never lower the floor to pass).',
         'src/api/** coverage: functions 86.2% is below the 92% floor: add tests for the uncovered code (never lower the floor to pass).',
       ],
     );
@@ -179,5 +183,15 @@ describe('diagnostics parsers', () => {
 
   it('keeps the end of a log for failures no parser understands', () => {
     expect(logTail('a\n\nb\nc\n', 2)).toEqual(['b', 'c']);
+  });
+});
+
+describe('logNotes', () => {
+  it('finds what a passing step wants people to know', () => {
+    expect(
+      logNotes(
+        '> pnpm i18n:check\n[i18n-check] note: 2 texts are still in English\n[i18n-check] OK\nnote: plain\nfootnote: no\n',
+      ),
+    ).toEqual(['2 texts are still in English', 'plain']);
   });
 });

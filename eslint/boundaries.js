@@ -215,6 +215,17 @@ const policies = [
       to: { element: { type: 'feature', fileInternalPath: 'mocks/index.ts' } },
     },
   },
+  {
+    from: { element: { type: ['mocks', 'test-utils'] } },
+    disallow: {
+      to: {
+        element: { type: 'feature', fileInternalPath: 'mocks/!(index).ts' },
+      },
+    },
+    message:
+      '"{{to.element.fileInternalPath}}" is internal to feature "{{to.element.captured.feature}}". Import its mock entry (features/{{to.element.captured.feature}}/mocks) and export what is missing there; never from the public API, which ships. ' +
+      DOCS,
+  },
 
   // --- Component public APIs --------------------------------------------
   // Outside a component, import only its entry (index.ts/tsx). Its styles

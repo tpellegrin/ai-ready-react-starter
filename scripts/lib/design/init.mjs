@@ -11,6 +11,9 @@
  * - existing task: copies new images only and returns their reference
  *   entries for the agent to add (the plan is not touched).
  *
+ * A task can start from words instead (`brief`): the plan then lists what
+ * has to be decided, and no image is needed or made up.
+ *
  * Images already saved in references/ but missing from the plan are picked
  * up too, so attachments saved there by hand need no path arguments.
  */
@@ -50,15 +53,19 @@ const messageOf = (error) =>
   error instanceof Error ? error.message : String(error);
 
 /**
- * @param {{ root: string, task: string, images: string[], title?: string | undefined }} input
- *   images: paths (absolute, or relative to the current directory)
+ * @param {{
+ *   root: string, task: string, images: string[],
+ *   title?: string | undefined, brief?: string | undefined,
+ * }} input
+ *   images: paths (absolute, or relative to the current directory);
+ *   brief: what was asked, for a page without reference images
  * @returns {Promise<{
  *   ok: boolean, problems: string[], copied: string[], created: string | null,
  *   pending: Reference[],
  * }>}
  *   pending: entries to add by hand when the plan already existed
  */
-export const initTask = async ({ root, task, images, title }) => {
+export const initTask = async ({ root, task, images, title, brief }) => {
   const fail = (/** @type {string[]} */ problems) => ({
     ok: false,
     problems,
@@ -146,9 +153,14 @@ export const initTask = async ({ root, task, images, title }) => {
   }
   const fresh = planned.filter((p) => !registered.has(p.name));
   if (problems.length) return fail(problems);
-  if (!planExists && !fresh.length) {
+  if (planExists && brief !== undefined) {
     return fail([
-      `No reference images. Pass PNG/JPEG files, or save them in ${paths.references}/ first (images attached to a chat are not files the tools can read).`,
+      `${paths.plan} exists. Edit it, or choose another task name.`,
+    ]);
+  }
+  if (!planExists && !fresh.length && brief === undefined) {
+    return fail([
+      `No reference images. Pass PNG/JPEG files, or save them in ${paths.references}/ first (images attached to a chat are not files the tools can read). There are none? Say what is wanted: --brief "<the request>" (docs/recipes/design-from-brief.md).`,
     ]);
   }
 
@@ -203,7 +215,7 @@ export const initTask = async ({ root, task, images, title }) => {
     };
   }
   const text = JSON.stringify(
-    skeletonPlan({ task, title: title ?? task, references }),
+    skeletonPlan({ task, title: title ?? task, references, brief }),
     null,
     2,
   );

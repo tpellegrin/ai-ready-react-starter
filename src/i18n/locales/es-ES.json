@@ -100,8 +100,8 @@
       "description": "No pudimos encontrar la página que solicitó."
     },
     "outdated": {
-      "title": "Hay una versión más reciente",
-      "description": "No se pudo cargar una parte de la aplicación. Recarga la página para obtener la versión más reciente."
+      "title": "No se pudo cargar esta página",
+      "description": "Puede que haya una versión más reciente o que se haya interrumpido la conexión. Recarga la página para continuar."
     },
     "actions": {
       "goHome": "Volver al inicio",
@@ -119,11 +119,14 @@
       "unauthorized": "El servidor no aceptó tu sesión para esta solicitud. Inténtalo de nuevo o vuelve a iniciar sesión si sigue ocurriendo.",
       "forbidden": "No tienes permiso para hacer eso.",
       "notFound": "No encontramos lo que buscabas.",
-      "conflict": "Otra persona cambió esto. Actualiza e inténtalo de nuevo.",
+      "conflict": "Otra persona cambió esto antes. Mira cómo está ahora antes de volver a intentarlo.",
+      "tooLarge": "Esto supera el tamaño que acepta el servidor.",
+      "unsupportedType": "El servidor no acepta este tipo de archivo.",
       "validation": "Algunos datos requieren tu atención.",
       "rateLimited": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
       "server": "Algo salió mal por nuestra parte. Inténtalo de nuevo.",
-      "timeout": "El servidor tardó demasiado en responder. Inténtalo de nuevo."
+      "timeout": "El servidor tardó demasiado en responder. Inténtalo de nuevo.",
+      "unconfirmed": "El servidor no lo confirmó, así que puede que se haya guardado o no. Compruébalo antes de volver a intentarlo."
     }
   },
   "common": {
@@ -144,20 +147,48 @@
     },
     "status": {
       "loading": "Cargando…",
-      "saving": "Guardando…"
+      "saving": "Guardando…",
+      "updating": "Actualizando…"
     },
     "notifications": {
       "region": "Notificaciones ({hotkey})",
       "item": "Notificación"
+    },
+    "pagination": {
+      "label": "Páginas",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "status": "Página {page} de {pages}"
+    },
+    "table": {
+      "sortBy": "Ordenar por",
+      "ascending": "{column}, ascendente",
+      "descending": "{column}, descendente"
+    },
+    "outdated": {
+      "title": "Esto puede estar desactualizado",
+      "refresh": "Actualizar"
+    },
+    "navigation": {
+      "skip": "Ir al contenido",
+      "menu": "Menú"
+    },
+    "combobox": {
+      "toggle": "Mostrar opciones",
+      "empty": "Sin resultados",
+      "count": "{count} opciones",
+      "more": "Hay más resultados. Sigue escribiendo para encontrarlos.",
+      "retryHint": "Pulsa Intro para volver a intentarlo."
+    },
+    "file": {
+      "choose": "Elegir un archivo",
+      "drop": "o suéltalo aquí"
     }
   },
   "flow": {
     "common": {
       "language": {
-        "selectorAria": "Selector de idioma",
-        "en": "English",
-        "pt": "Português",
-        "es": "Español"
+        "selectorAria": "Selector de idioma"
       },
       "a11y": {
         "back": "Volver",
@@ -178,7 +209,9 @@
       "min": "El valor es demasiado pequeño.",
       "max": "El valor es demasiado grande.",
       "taken": "Ya está en uso.",
-      "summary": "Corrige los campos resaltados."
+      "summary": "Corrige los campos resaltados.",
+      "summaryWithOthers": "Corrige los campos resaltados. El servidor también rechazó algo que este formulario no muestra.",
+      "unknownFields": "El servidor rechazó algo que este formulario no muestra. Tus cambios siguen aquí; contacta con soporte si sigue ocurriendo."
     }
   },
   "resources": {
@@ -243,6 +276,14 @@
       "created": "Recurso creado",
       "updated": "Recurso guardado",
       "deleted": "Recurso eliminado"
+    }
+  },
+  "public": {
+    "nav": {
+      "label": "Principal",
+      "home": "Inicio",
+      "signIn": "Iniciar sesión",
+      "openApp": "Abrir la aplicación"
     }
   }
 }

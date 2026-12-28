@@ -40,38 +40,95 @@ Rules (enforced: `pnpm lint`, fixtures in `pnpm arch:check`):
   fields, dialogs) — you would lose their accessibility, states and
   behavior.
 
-Before adding a building block: `pnpm catalog <name or prop>` lists what
-exists (props, stories, usages). See [Adding a building
-block](#adding-a-building-block).
+Before adding a building block, search: `pnpm catalog --task "…"` in your own
+words, `pnpm catalog <name or prop>` for props, stories and usages. See
+[Adding a building block](#adding-a-building-block).
 
 ## Inventory
 
-| Need                     | Use                                         | Notes                                                                                                                                |
-| ------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Text and headings        | `Text`                                      | `as` (p, span, div, h1–h6, …), `variant` (typography token), `color`. Omit both to inherit.                                          |
-| Layout                   | `Flex`, or a local styled component         | `Box` is a **visible surface** (border, background), not a layout div.                                                               |
-| Card surface             | `CardBase`                                  | `Box` with card radius/padding.                                                                                                      |
-| Actions                  | `Button`, `LinkBase`                        | `Button`: `label`, `variant`, `startIcon`/`endIcon` (decorative), `isPending` + `pendingLabel`. `LinkBase`: `to` (in-app) or `href`. |
-| Form fields              | `Field` + `Input` / `Select` / `Textarea`   | `Field` owns label, description, error and ARIA wiring.                                                                              |
-| Choices                  | `Checkbox`, `RadioGroup`                    | Native inputs, visible labels, descriptions via `aria-describedby`.                                                                  |
-| Numbers                  | `Input format="number"` (or `"currency"`)   | Locale-aware grouping; reports `number \| null` through `onValueChange`.                                                             |
-| Modal task               | `Dialog`                                    | Controlled (`open`), focus moves in and returns to the opener (or `fallbackFocus`).                                                  |
-| Destructive confirmation | `ConfirmDialog`                             | Focus starts on Cancel; `isPending` blocks dismissal; `error` stays inline.                                                          |
-| Transient confirmation   | `useToast().showToast({ title })`           | Polite live region (errors assertive). Never the only place an error appears.                                                        |
-| Inline message           | `InlineAlert`                               | `tone`: info/success/warning use `role="status"`, error uses `role="alert"`.                                                         |
-| Loading                  | `LoadingState` (+ `Skeleton` to hold space) | `LoadingState` is a polite status; `Skeleton` is hidden from assistive technology.                                                   |
-| Nothing to show          | `EmptyState`                                | Title, description and the next action.                                                                                              |
-| Failed load              | `ErrorState`                                | Alert with a "Try again" action (`onRetry`, `isRetrying`).                                                                           |
-| Progress                 | `Progress`                                  | `label` is required (a progressbar needs a name).                                                                                    |
-| Language                 | `LanguageSelector`                          | Labelled native select.                                                                                                              |
+Looking for something? Ask in your own words: `pnpm catalog --task "…"`
+answers with the import, an example and what is left to you.
+
+| Need                      | Use                                         | Notes                                                                                                                                                          |
+| ------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Page**                  |                                             |                                                                                                                                                                |
+| Header and navigation     | `SiteHeader`, `SiteHeaderLink`              | One row; on a phone the links move behind a menu button. Starts with a `SkipLink`.                                                                             |
+| Heading of a page         | `PageHeader`                                | The `h1` with a way back, a state and actions; also names the browser tab. Another kind of heading adds `PageTitle` itself.                                    |
+| Band of a page            | `Section`                                   | Edge to edge, `tone` for a quiet, colored or dark ground; everything inside stays readable. `OnTone` for a part with its own background.                       |
+| Content width             | `Container`                                 | `text` for reading, `wide` for tools. Containers of one width line up.                                                                                         |
+| Equal columns             | `Grid`                                      | Rearrange themselves, never scroll sideways. Unequal ones: a grid in your own `styles.ts`, with `minmax(0, 1fr)` instead of `1fr`, so that a long word breaks. |
+| Row or stack              | `Flex`                                      | `Box` is a **visible surface** (border, background), not a layout div.                                                                                         |
+| Card surface              | `CardBase`                                  | `Box` with card radius and padding.                                                                                                                            |
+| Text that opens on demand | `Disclosure`                                | The browser’s own `<details>`. What most people need belongs outside.                                                                                          |
+| **Text and actions**      |                                             |                                                                                                                                                                |
+| Text and headings         | `Text`                                      | `as` (p, span, div, h1–h6, …), `variant` (typography token), `color`, `numeric`. Omit them to inherit.                                                         |
+| Actions                   | `Button`                                    | `label`, `variant` (`quiet` for rows), `startIcon`/`endIcon`. `isPending` (+ `pendingLabel`) for what must not start twice.                                    |
+| Links                     | `LinkBase`                                  | `to` (in the app) or `href`.                                                                                                                                   |
+| The way to the next page  | `ButtonLink`                                | A link that looks like a `Button`; `Button` does something here.                                                                                               |
+| Icons                     | `Icon`                                      | Decorative, in the size and color of the text. Add the ones you need.                                                                                          |
+| **Records**               |                                             |                                                                                                                                                                |
+| Rows and columns          | `DataTable`                                 | Sorting, one main column, labelled blocks where the columns do not fit. The caller loads, sorts and pages.                                                     |
+| Fields of one record      | `DescriptionList`                           | Names next to values.                                                                                                                                          |
+| State of a record         | `StatusLabel`                               | The text says it without the color.                                                                                                                            |
+| Search box                | `SearchField`                               | Searches per term, not per key.                                                                                                                                |
+| Pages                     | `Pagination`                                | Previous and next, position announced.                                                                                                                         |
+| **Forms**                 |                                             |                                                                                                                                                                |
+| Fields                    | `Field` + `Input` / `Select` / `Textarea`   | `Field` owns label, description, error and ARIA wiring.                                                                                                        |
+| Numbers, amounts          | `Input format="number"` or `"currency"`     | Separators of the language; reports `number \| null`.                                                                                                          |
+| A day                     | `Input type="date"`                         | The browser’s own field and calendar; holds `2026-05-04` in every language.                                                                                    |
+| One of very many          | `Combobox`                                  | The server searches; loading, no match, failure and "keep typing" included.                                                                                    |
+| Choices                   | `Checkbox`, `RadioGroup`                    | Native inputs, visible labels.                                                                                                                                 |
+| A file                    | `FileInput`                                 | Choose or drop; the browser’s own field.                                                                                                                       |
+| **Dialogs**               |                                             |                                                                                                                                                                |
+| A task in between         | `Dialog`                                    | Controlled (`open`); focus moves in and returns to the opener (or `fallbackFocus`, or the h1); `isBusy` while saving.                                          |
+| Confirmation              | `ConfirmDialog`                             | Starts on Cancel; `isPending` blocks dismissal; `error` stays inline.                                                                                          |
+| **Feedback**              |                                             |                                                                                                                                                                |
+| Loading                   | `LoadingState` (+ `Skeleton` to hold space) | `LoadingState` is announced; `Skeleton` is hidden from assistive technology.                                                                                   |
+| Nothing to show           | `EmptyState`                                | Title, description and the next action.                                                                                                                        |
+| Failed load               | `ErrorState`                                | "Try again" (`onRetry`, `isRetrying`).                                                                                                                         |
+| A part that may crash     | `ErrorBoundary`                             | Keeps the rest of the page and offers to try again. A whole page needs none: every route has one.                                                              |
+| Old data, failed refresh  | `OutdatedNotice`                            | Above the data, which stays.                                                                                                                                   |
+| Message in place          | `InlineAlert`                               | `tone`; an error interrupts screen readers, the rest waits.                                                                                                    |
+| Something is done         | `useToast().showToast({ title })`           | Never the only place an error appears.                                                                                                                         |
+| Known progress            | `Progress`                                  | Needs a `label`.                                                                                                                                               |
+| **Whole app**             |                                             |                                                                                                                                                                |
+| Shell of a tool           | `MainLayout`                                | The header stays in view, the content scrolls (`containers/Layouts`).                                                                                          |
+| Shell of a website        | `SiteLayout`                                | Header, page and footer scroll together; sections reach both edges.                                                                                            |
+| Language                  | `LanguageSelector`                          | Labelled native select.                                                                                                                                        |
+
+### Not included
+
+Nothing here needed these yet, so nothing pretends to do them. `pnpm catalog
+--task <id>` says what to consider before adding one:
+
+| Missing                               | Often enough                                                  |
+| ------------------------------------- | ------------------------------------------------------------- |
+| Charts (`charts`)                     | the figures themselves, in a `DataTable` or `DescriptionList` |
+| Formatted text (`rich-text`)          | `Textarea`                                                    |
+| Date ranges (`date-range`)            | two `Input type="date"` and one rule across them              |
+| Dragging (`drag-and-drop`)            | "Move up" and "Move down", which the keyboard needs anyway    |
+| Tabs (`tabs`)                         | pages with links, or sections under each other                |
+| Menus, tooltips (`menu`)              | two or three quiet buttons; help that is visible              |
+| Offline use (`offline`)               | loaded data stays visible, with a notice                      |
+| Live updates (`live-updates`)         | `refetchInterval` on the query                                |
+| Usage statistics (`usage-statistics`) | the log of your API                                           |
+
+`Input type="date"` is the browser’s own field: it writes dates the way the
+**browser** is set up, also when the app speaks another language. "Today" is
+`toPlainDate(new Date())` (`src/forms`), never `toISOString()`, which gives the
+day in Greenwich.
 
 ## Data-driven regions: four states
 
 Every region that loads data renders exactly one of: **loading**
 (`LoadingState`, optionally `Skeleton`), **error** (`ErrorState` with retry),
-**empty** (`EmptyState` with a next step) or **content**. Derive the state
-during render from the query (see the `logic.ts` of any generated
-`<Feature>Panel`); do not mirror it into component state.
+**empty** (`EmptyState` with a next step) or **content**. In a list that can
+be searched, "nothing matches" is a fifth one, with a way to clear the
+search. Content whose refresh failed stays, below an `OutdatedNotice`.
+
+Derive the state during render, with `describeQuery`
+([reading](../recipes/data-and-forms.md#reading)); do not copy it into
+component state.
 
 ## Forms
 
@@ -88,27 +145,14 @@ React Hook Form + Zod, with fields composed through `Field`:
 </Field>
 ```
 
-- Schemas return **error codes** (`'required'`, `'tooLong'`, `'taken'`);
-  `useFieldErrorMessage()` translates them at render time, so messages follow
-  the active locale (`src/forms/messages.ts`).
-- Server validation (HTTP 422 `{ errors: { field: ['code'] } }`) goes next to
-  the fields with `applyServerFieldErrors`, which also focuses the first one;
-  anything else becomes a form-level `InlineAlert`.
-- Numeric fields: use a `Controller` and pass `onValueChange={field.onChange}`
-  (`number | null`; `null` means empty, never `0`). Decimals can be typed
-  character by character; the display settles on blur.
-- Validate on submit, focus the first invalid field, keep `Button isPending`
-  focusable while saving, and never clear user input on failure.
+- Validate on submit, focus the first invalid field, keep the pending button
+  focusable while saving, and never clear what was typed.
+- Numbers: a `Controller`, and `onValueChange={field.onChange}` (`null` means
+  empty, never `0`).
 
-`src/views/guest/SignIn` is the minimal example (schema, `logic.ts`,
-form-level errors).
-
-<!-- starter:reference-start -->
-
-`ResourceForm` in the reference feature is the complete one (client and
-server validation, numeric input, radio group, checkbox).
-
-<!-- starter:reference-end -->
+Codes, server errors, submitting and amounts of money:
+[data-and-forms](../recipes/data-and-forms.md#forms). To copy a complete form:
+`pnpm catalog --task form`.
 
 ## Accessibility rules
 
@@ -117,7 +161,9 @@ server validation, numeric input, radio group, checkbox).
 - Icon-only buttons need `aria-label`; icons inside `Button` are decorative.
 - Pages have one `main` landmark and one `h1`; headings do not skip levels.
 - Focus: dialogs trap and return focus; deleting the element that opened a
-  dialog moves focus to a sensible next action (`fallbackFocus`).
+  dialog moves focus to a sensible next action (`fallbackFocus`). A control that
+  goes with its own success ("Try again") hands the focus to the page's heading,
+  without any code of yours.
 - Motion respects `prefers-reduced-motion` (durations clamp to ≤100 ms;
   reveals and spinners stop moving).
 - Colors come from theme tokens that meet contrast requirements; the
@@ -128,9 +174,9 @@ order, announcements) is covered by interaction tests.
 
 ## Adding a building block
 
-Only when the need is real and nothing fits: check `pnpm catalog`, the
-inventory above, and whether a variant or composition of an existing
-component would do. Then:
+Only when the need is real and nothing fits: ask `pnpm catalog --task "…"`,
+look through the inventory above, and see whether a variant or composition of
+an existing component would do. Then:
 
 - **Shared** (used, or clearly reusable, across features):
   `pnpm gen component <Name>` → `src/components/<Name>` with `index.tsx`,

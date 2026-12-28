@@ -1,5 +1,5 @@
 import { apiClient } from 'api/client';
-import { emptyResponse } from 'api/http';
+import { emptyResponse, isApiError } from 'api/http';
 
 import {
   resourceListSchema,
@@ -42,9 +42,18 @@ export const updateResource = (id: string, input: ResourceInput) =>
     schema: resourceSchema,
   });
 
-export const deleteResource = (id: string) =>
-  apiClient.request({
-    method: 'DELETE',
-    path: `/resources/${encodeURIComponent(id)}`,
-    schema: emptyResponse,
-  });
+/**
+ * A resource that is already gone counts as deleted: another tab was
+ * faster, or the first answer got lost and this is the second try.
+ */
+export const deleteResource = async (id: string): Promise<void> => {
+  try {
+    await apiClient.request({
+      method: 'DELETE',
+      path: `/resources/${encodeURIComponent(id)}`,
+      schema: emptyResponse,
+    });
+  } catch (error) {
+    if (!isApiError(error) || error.status !== 404) throw error;
+  }
+};

@@ -1,0 +1,43 @@
+{
+  "$comment": "The website's own code on top of the adopted copy and two generated pages, applied by `pnpm adopt:check --scenario public` (scripts/lib/overlay.mjs). Hashes are of the files each entry replaces or removes: when the starter changes one, the scenario fails and names it.",
+  "replace": {
+    "e2e/dev/strict-mode.spec.ts": "1a9ee91ffcb704a50688ce6233fa962b343f0cb18fe8f8e90f043cebd79a006e",
+    "e2e/production/site.spec.ts": "b75e4bff6df976e9dc9a7f6354a4f3d2429c80fca40df4aa082b98c567f2de88",
+    "src/styles/fonts.ts": "731c9061a3ea9554e06264f4bb9b887b4e3b741585ef82610226d7b9fd9c6e6a",
+    "src/styles/themes/brand.ts": "f6e0c5fd2486014f7d8dfc7d1fa266ae78acded741f306a06619a1090d8b9bcc",
+    "src/views/public/Ask/Ask.test.tsx": "f22e985225021e484ff86a5a27f99469a503155ec7240dc7e66a844f89b9b2aa",
+    "src/views/public/Ask/index.tsx": "4437407d55bc4b7693b29bf94f3f9e3c37522cc3efc5b3d97f046cc89aea9049",
+    "src/views/public/Ask/styles.ts": "18ae1631c8069e8c876526d4b84dfe1ffda6b9d5be1050cb4b8f1b8b919ae80f",
+    "src/views/public/Home/Home.test.tsx": "a800b013f9a6e709f356f36defa35d0ef7d602b13cfcd67df14ebd2b48aa2375",
+    "src/views/public/Home/index.tsx": "791f1802ad45481ce56359b7a4204695ef93e2f8518405ea82686453c4b8e7ca",
+    "src/views/public/Home/styles.ts": "109e805424d7613ec0f39457e288f41e1d00e7e022caf6eeb6ea22cb576aec9a",
+    "src/views/public/Weaving/Weaving.test.tsx": "3b9d5d16001243fc3021de9be9d7c07243a9c766eef692494922cf9f50e5b2b4",
+    "src/views/public/Weaving/index.tsx": "cf47fb891d8892b00172c277da67b35f1352761f0ca984876dbc81917bc6f1d9",
+    "src/views/public/Weaving/styles.ts": "2df697497795bb164851f49ec5daac4b0636150d82d47281c9bc6b8968567dd3",
+    "src/views/public/common/PublicPageLayout/index.tsx": "761332c63ec115dd571d1b8cf457353beb3324de6f1f9166a6d6edd89abf205d",
+    "src/views/public/common/PublicPageLayout/styles.ts": "cc175964d259aceef50ed947ebf1ec74439a5334feeff59a882b379aa1032480"
+  },
+  "remove": {
+    "src/assets/fonts/Inter/OFL.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+    "src/assets/fonts/Inter/inter-cyrillic-ext.woff2": "72df9828b1f4f9188360171a63a4d799c4bbb90c9bb4aa0783ec0f639f48a578",
+    "src/assets/fonts/Inter/inter-cyrillic.woff2": "0d5174e53fd0f68a521bda9803aaf8a0ad223f3093c2c7a7fc3c9e261b2f47e9",
+    "src/assets/fonts/Inter/inter-greek-ext.woff2": "c6fe6df2ee08bcd8c79e2c50db965f03dcf12a63a49233402a2a8a6bdfce4f57",
+    "src/assets/fonts/Inter/inter-greek.woff2": "82e58a8dd5ed367f44a68d569ca5b1dbf8829881a6f2caf945961eedd59213c1",
+    "src/assets/fonts/Inter/inter-latin-ext.woff2": "94a98d06adb9dec204fdd3e93b5f4358959297d6757c6643a48b780ee71ffe4b",
+    "src/assets/fonts/Inter/inter-latin.woff2": "547e20084dd8c790810ed9d511253308763e1843eaf701fcb2119e6f317074fc",
+    "src/assets/fonts/Inter/inter-vietnamese.woff2": "30f0e4a1589dde4efc4c4390fe565652b4013a9ee21fff28459ac572955e0262"
+  },
+  "edit": [
+    {
+      "file": "index.html",
+      "from": "/src/assets/fonts/Inter/inter-latin.woff2",
+      "to": "/src/assets/fonts/Besley/besley-latin.woff2"
+    }
+  ],
+  "copyReplace": {
+    "public.ask": "sha256:3d798db56cf3ebb927c1f416d03ad7107584aaa1390d20eb14006e7f1ec90b81",
+    "public.home": "sha256:779b555bcb8f40ee29aeddcb09db7f742a383ad9cfca2d583bb07525b8b8e16a",
+    "public.nav": "sha256:82a86ecd20042742da9142f6003d82e36d0682f781143906c86bf1c9cc2b2fd6",
+    "public.weaving": "sha256:1e5d6dce1dc6f22439d555449fe6fb19b1e448fb6a394885b5f600a016f526c8"
+  }
+}

@@ -1,70 +1,46 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+
+import { ErrorState } from 'components/ErrorState';
 import { t } from 'i18n';
+import { reportUnexpectedError } from 'utils/async';
 
 interface Props {
   children: ReactNode;
+  /** Shown instead of the children; the default offers to try again. */
   fallback?: ReactNode;
   onError?: (error: Error, errorInfo: ErrorInfo) => void;
 }
 
 interface State {
   hasError: boolean;
-  error: Error | null;
 }
 
 /**
- * Error Boundary component to catch JavaScript errors in child components
- * and display a fallback UI instead of crashing the whole app
+ * Keeps the rest of the page when one part of it crashes: a chart, a widget
+ * of somebody else. A whole page needs none, every route has ErrorPage.
  */
 export class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = {
-      hasError: false,
-      error: null,
-    };
-  }
+  override state: State = { hasError: false };
 
-  static getDerivedStateFromError(error: Error): State {
-    // Update state so the next render will show the fallback UI
-    return {
-      hasError: true,
-      error,
-    };
+  static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    // Log the error to an error reporting service
-
-    console.error('Error caught by ErrorBoundary:', error, errorInfo);
-
-    // Call the onError callback if provided
-    if (this.props.onError) {
-      this.props.onError(error, errorInfo);
-    }
+    reportUnexpectedError(error);
+    this.props.onError?.(error, errorInfo);
   }
 
   override render(): ReactNode {
-    if (this.state.hasError) {
-      // Render fallback UI if provided, otherwise render a default error message
-      if (this.props.fallback) {
-        return this.props.fallback;
-      }
-
-      return (
-        <div role="alert" data-testid="error-boundary-fallback">
-          <h2>{t('errors.generic.title')}</h2>
-          <p>{t('errors.generic.description')}</p>
-          <button
-            onClick={() => this.setState({ hasError: false, error: null })}
-          >
-            {t('common.actions.tryAgain')}
-          </button>
-        </div>
-      );
-    }
-
-    // If no error, render children normally
-    return this.props.children;
+    if (!this.state.hasError) return this.props.children;
+    return (
+      this.props.fallback ?? (
+        <ErrorState
+          title={t('errors.generic.title')}
+          description={t('errors.generic.description')}
+          onRetry={() => this.setState({ hasError: false })}
+        />
+      )
+    );
   }
 }

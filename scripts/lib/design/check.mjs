@@ -30,8 +30,17 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import {
+  matchesRoute,
+  pathParameters,
+  PATHS_FILE,
+  readRoutePaths,
+  routeCollision,
+} from '../routes.mjs';
+
 import { inspectImage } from './images.mjs';
 import {
+  BRIEF_QUESTIONS,
   DESIGN_DIR,
   KEBAB,
   PLAN_FILE,
@@ -652,9 +661,9 @@ export const checkTask = (root, task, { catalog }) => {
   };
 
   // --- Screens and regions -----------------------------------------------------
-  const pathsSource = fs.existsSync(abs('src/globals/paths.ts'))
-    ? fs.readFileSync(abs('src/globals/paths.ts'), 'utf8')
-    : '';
+  const routes = fs.existsSync(abs(PATHS_FILE))
+    ? readRoutePaths(fs.readFileSync(abs(PATHS_FILE), 'utf8'))
+    : [];
   /** @type {Map<string, Map<string, string>>} */
   const routeBindings = new Map();
   const bindingsOf = (/** @type {string} */ group) => {
@@ -680,8 +689,17 @@ export const checkTask = (root, task, { catalog }) => {
     );
 
     routeUse.set(screen.route.path, (routeUse.get(screen.route.path) ?? 0) + 1);
+    if (!fs.existsSync(abs(`src/views/${screen.route.group}/index.tsx`))) {
+      report(
+        'error',
+        [...at, 'route', 'group'],
+        `This product has no ${screen.route.group} pages (src/views/${screen.route.group}). Pages everyone can open are "public".`,
+      );
+    }
     const viewDir = `src/views/${screen.route.group}/${screen.view}`;
-    const declared = pathsSource.includes(`'${screen.route.path}'`);
+    const declared = routes.some(
+      ({ path: known }) => routeCollision(known, screen.route.path) === 'same',
+    );
     if (screen.route.status === 'existing') {
       if (!declared) {
         report(
@@ -737,7 +755,7 @@ export const checkTask = (root, task, { catalog }) => {
             `${name} is a public building block ('${building.importPath}') that pages import; a page with the same name would shadow it. Choose another name.`,
           );
         }
-        if (new RegExp(`^\\s+${camel(name)}:`, 'm').test(pathsSource)) {
+        if (routes.some(({ key }) => key === camel(name))) {
           report(
             'error',
             [...at, 'view'],
@@ -858,11 +876,19 @@ export const checkTask = (root, task, { catalog }) => {
       );
     }
   }
+  for (const [key, question] of Object.entries(BRIEF_QUESTIONS)) {
+    const at = /** @type {keyof typeof BRIEF_QUESTIONS} */ (key);
+    if (plan.brief && plan.brief[at] === null) {
+      report('open', ['brief', key], question);
+    }
+  }
   if (!plan.screens.length) {
     report(
       'open',
       ['screens'],
-      'No screens yet: describe what the references show.',
+      plan.brief
+        ? 'No screens yet: name the page, its states and its regions.'
+        : 'No screens yet: describe what the references show.',
     );
   }
 
@@ -997,6 +1023,15 @@ export const checkTask = (root, task, { catalog }) => {
         `Locale "${capture.locale}" is not one of the project's (${locales.join(', ')}).`,
       );
     }
+    capture.hidden.forEach((region, regionIndex) => {
+      if (!screen.regions.some((r) => r.id === region)) {
+        report(
+          'error',
+          [...at, 'hidden', regionIndex],
+          `Screen "${screen.id}" has no region "${region}".`,
+        );
+      }
+    });
     if (capture.scrollContainer && capture.extent !== 'scroll') {
       report(
         'warning',
@@ -1006,17 +1041,28 @@ export const checkTask = (root, task, { catalog }) => {
     }
     if (
       capture.path !== undefined &&
-      !capture.path.startsWith(screen.route.path)
+      !matchesRoute(screen.route.path, capture.path)
     ) {
       report(
         'warning',
         [...at, 'path'],
-        `${capture.path} does not start with the screen's route ${screen.route.path}.`,
+        `${capture.path} is not an address of the screen's route ${screen.route.path}.`,
+      );
+    }
+    if (
+      capture.path === undefined &&
+      pathParameters(screen.route.path).length > 0
+    ) {
+      report(
+        'error',
+        [...at, 'path'],
+        `${screen.route.path} has parameters: name the address to capture, with an id the mock data has, e.g. "path": "${screen.route.path.replaceAll(/:\w+/g, '1')}".`,
       );
     }
     const expected = screen.route.group === 'guest' ? 'guest' : 'signed-in';
     if (
       screen.route.group !== 'onboarding' &&
+      screen.route.group !== 'public' &&
       capture.session !== expected &&
       capture.session !== 'needs-onboarding'
     ) {

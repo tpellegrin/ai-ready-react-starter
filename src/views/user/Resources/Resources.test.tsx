@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
 
+import { resourceDb } from 'features/resources/mocks';
+import { translate, type I18nKey, type TranslationParams } from 'i18n';
+import { useI18n } from 'i18n/provider';
 import { injectFault } from 'mocks/faults';
 import { server } from 'mocks/node';
 import { renderApp, type RouteTable } from 'test/app';
@@ -17,6 +20,15 @@ const LocationProbe = () => {
   const { pathname, search } = useLocation();
   return <output data-testid="location">{`${pathname}${search}`}</output>;
 };
+/** The page's own selector offers the product's languages, whichever. */
+const PseudoSwitch = () => {
+  const { setLang } = useI18n();
+  return (
+    <button type="button" onClick={() => setLang('pseudo')}>
+      Pseudo
+    </button>
+  );
+};
 
 const routes: RouteTable = {
   guest: [],
@@ -28,6 +40,7 @@ const routes: RouteTable = {
         <>
           <Resources />
           <LocationProbe />
+          <PseudoSwitch />
         </>
       ),
     },
@@ -313,22 +326,128 @@ describe('Resources (reference feature, full data path)', () => {
     expect(screen.getByRole('button', { name: 'New resource' })).toHaveFocus();
   });
 
+  it('never repeats a saved resource when the list cannot refresh', async () => {
+    const user = userEvent.setup();
+    renderResources();
+    await list();
+    let posts = 0;
+    let isListDown = false;
+    server.use(
+      http.post('/api/resources', () => {
+        posts += 1;
+        isListDown = true;
+        // No answer of its own: the next handler, the real one, creates it.
+        return undefined;
+      }),
+      http.get('/api/resources', () =>
+        isListDown ? new HttpResponse(null, { status: 400 }) : undefined,
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'New resource' }));
+    const form = await dialog();
+    await user.type(
+      within(form).getByRole('textbox', { name: 'Name' }),
+      'Delta resource',
+    );
+    await user.type(
+      within(form).getByRole('textbox', { name: 'Quantity' }),
+      '4',
+    );
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    // Saved is saved. What is on screen stays, marked as possibly outdated.
+    expect(await screen.findByText('Resource created')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const refresh = await screen.findByRole('button', { name: 'Refresh' });
+    expect(await itemNames()).toHaveLength(3);
+
+    isListDown = false;
+    await user.click(refresh);
+    await waitFor(async () =>
+      expect(await itemNames()).toEqual([
+        'Alpha resource',
+        'Beta resource',
+        'Delta resource',
+        'Gamma resource',
+      ]),
+    );
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(posts).toBe(1);
+  });
+
+  it('counts a resource somebody else deleted first as deleted', async () => {
+    const user = userEvent.setup();
+    renderResources();
+    await list();
+    resourceDb.remove('res-3');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete Gamma resource' }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Delete resource' }),
+    );
+    expect(await screen.findByText('Resource deleted')).toBeInTheDocument();
+    expect(await itemNames()).toEqual(['Alpha resource', 'Beta resource']);
+  });
+
+  it('keeps the edits of a resource that no longer exists, and says so', async () => {
+    const user = userEvent.setup();
+    renderResources();
+    await list();
+    await user.click(
+      screen.getByRole('button', { name: 'Edit Gamma resource' }),
+    );
+    const form = await dialog();
+    const name = within(form).getByRole('textbox', { name: 'Name' });
+    await user.type(name, ' II');
+    resourceDb.remove('res-3');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      "We couldn't find what you were looking for.",
+    );
+    expect(name).toHaveValue('Gamma resource II');
+  });
+
+  it('ignores a filter it does not know, and tells "no match" from "none yet"', async () => {
+    const unknown = renderResources('/resources?status=lost');
+    expect(await itemNames()).toHaveLength(3);
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue('all');
+    unknown.unmount();
+
+    resourceDb.remove('res-3');
+    renderResources('/resources?status=archived');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'No resources match this filter',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('switches language while mounted (including data-derived copy)', async () => {
     const user = userEvent.setup();
     renderResources();
     await list();
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Language selector' }),
-      'pt-BR',
-    );
+    await user.click(screen.getByRole('button', { name: 'Pseudo' }));
 
+    const text = (key: I18nKey, params?: TranslationParams) =>
+      translate('pseudo', key, params);
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Recursos' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: text('resources.title'),
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Novo recurso' }),
+      screen.getByRole('button', { name: text('resources.actions.create') }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Quantidade: 1\.250/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        new RegExp(text('resources.item.quantity', { count: '1,250' })),
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -1,26 +1,33 @@
 // @ts-check
 /**
- * Shared core of `pnpm gen` (scripts/gen.mjs): every generator builds a
- * plan, the core validates all of it before the first write, then writes.
+ * Shared core of `pnpm gen` (scripts/gen.mjs). A generator describes a plan;
+ * the core turns it into the exact files that would result, formatted, and
+ * collects every reason to refuse. A dry run stops there; a real run applies
+ * the same result as one change (everything or nothing, see
+ * scripts/lib/adoption/apply.mjs), so what you preview is what you get.
  *
  * - Files are only created, never overwritten (refused if they exist, or
  *   if two of the plan's files are the same path once normalized).
  * - Edits insert code at `starter:gen <name>` markers in the existing
- *   registries (paths.ts, route tables, mock handlers, navigation). A
- *   required marker that is missing stops the run; an optional one becomes
- *   a manual step in the report.
- * - Copy is merged into every locale (en-US text in each, to translate):
- *   new keys join existing groups, but an existing text is never replaced,
- *   turned into a group, or the reverse. The pseudo-locale is regenerated.
- * - Everything written is formatted with Prettier, so output is predictable.
- *
- * Dry runs and real runs share the same checks. They cover what the plan
- * can know before writing; a file system error during the writes can still
- * leave a partial result.
+ *   registries (paths.ts, route tables, mock handlers, navigation), or add
+ *   an import. A missing marker refuses, or becomes a manual step if the
+ *   edit is optional.
+ * - Copy is added to every locale. New keys join existing groups, but an
+ *   existing text is never replaced, turned into a group, or the reverse.
+ *   Texts only the product can translate are copied from en-US and recorded
+ *   in src/i18n/pending.json (`pnpm i18n:release` lists them). The
+ *   pseudo-locale is regenerated.
  */
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+
+import prettier from 'prettier';
+import ts from 'typescript';
+
+import { applyOperations } from './adoption/apply.mjs';
+import { resolveRegions } from './adoption/markers.mjs';
+import { parseJson } from './files.mjs';
+import { flattenMessages, PENDING_FILE, pseudoMessages } from './i18n.mjs';
 
 /**
  * @typedef {{ path: string, content: string }} CreateFile
@@ -29,22 +36,40 @@ import path from 'node:path';
  *   marker: string,
  *   insert: string,
  *   description: string,
+ *   imports?: Array<{ name: string, from: string }>,
  *   optional?: string,
- * }} Edit  `insert` goes on the lines above the marker line; `optional` is
- *          the manual step to report when the marker is missing.
+ * }} Edit  `insert` goes on the lines above the marker line, `imports` to the
+ *          top of the file; `optional` is the manual step to report when the
+ *          file or its marker is missing.
+ * @typedef {{ messages: Record<string, unknown>, pending: string[] }} LocaleCopy
+ *          `pending`: dotted keys whose text is still English
  * @typedef {{
  *   title: string,
  *   creates: CreateFile[],
  *   edits: Edit[],
- *   copy: Record<string, unknown>,
+ *   copy: Record<string, LocaleCopy>,
+ *   manual?: string[],
+ *   notes?: string[],
  *   next: string[],
- * }} Plan
+ *   verify?: string[],
+ * }} Plan  `copy` by locale; locales it does not mention get the en-US text
+ * @typedef {{ code: string, message: string, path?: string }} Conflict
+ *   codes: usage, name, exists, duplicate, path, export, handler, feature,
+ *   copy, marker, format
  */
 
-/** @param {string} message @returns {never} */
-export const fail = (message) => {
-  console.error(`[gen] ${message}`);
-  process.exit(1);
+/** Why a plan cannot be made or applied. Nothing was changed. */
+export class PlanError extends Error {
+  /** @param {Conflict[]} conflicts */
+  constructor(conflicts) {
+    super(conflicts.map((conflict) => conflict.message).join('\n'));
+    this.conflicts = conflicts;
+  }
+}
+
+/** @param {string} code @param {string} message @param {string} [file] @returns {never} */
+export const refuse = (code, message, file) => {
+  throw new PlanError([{ code, message, ...(file ? { path: file } : {}) }]);
 };
 
 /** @param {string} value kebab-case → PascalCase */
@@ -86,24 +111,141 @@ export const listFiles = (dir) =>
   });
 
 /**
- * Template folder → files to create (names and contents filled).
+ * Template folder → files to create (names and contents filled). Optional
+ * parts are `gen:<part>-start|else|end` regions, kept when `parts` has them;
+ * a file that is empty without them is not created.
  * @param {string} templateDir
  * @param {string} targetDir  relative to the project root
  * @param {Record<string, string>} tokens
- * @param {(relative: string) => boolean} [include]
+ * @param {{ include?: (relative: string) => boolean, parts?: string[] }} [options]
+ * @returns {CreateFile[]}
  */
-export const fromTemplate = (templateDir, targetDir, tokens, include) =>
+export const fromTemplate = (
+  templateDir,
+  targetDir,
+  tokens,
+  { include = () => true, parts = [] } = {},
+) =>
   listFiles(templateDir)
-    .map((file) => path.relative(templateDir, file))
-    .filter((relative) => relative !== 'messages.json')
-    .filter((relative) => (include ? include(relative) : true))
-    .map((relative) => ({
-      path: path.join(targetDir, fill(relative, tokens)),
-      content: fill(
+    .map((file) => path.relative(templateDir, file).split(path.sep).join('/'))
+    .filter((relative) => !relative.startsWith('messages') && include(relative))
+    .map((relative) => {
+      const { text, problems } = resolveRegions(
         fs.readFileSync(path.join(templateDir, relative), 'utf8'),
-        tokens,
+        (part) => (parts.includes(part) ? 'keep' : 'remove'),
+        { prefix: 'gen' },
+      );
+      if (problems.length) {
+        throw new Error(
+          `${path.join(templateDir, relative)}: ${problems.map((p) => `line ${p.line}: ${p.message}`).join('; ')}`,
+        );
+      }
+      return {
+        path: path.posix.join(targetDir, fill(relative, tokens)),
+        content: fill(text, tokens),
+      };
+    })
+    .filter((file) => file.content.trim() !== '');
+
+/**
+ * Copy from `messages/<locale>.json` files. Template texts that contain a
+ * token of `nouns` name the product's own thing: only its English name is
+ * known, so other locales need a translation unless `labels` gives one. In
+ * a language there is no file for, a label is all that is translated.
+ * @param {string} templateDir
+ * @param {Record<string, string>} tokens
+ * @param {{
+ *   nouns?: string[],
+ *   labels?: Record<string, string>,
+ *   parts?: string[],
+ *   at?: string,
+ * }} [options]  `at`: dotted key the messages go under
+ * @returns {Record<string, LocaleCopy>}
+ */
+export const copyFromTemplate = (
+  templateDir,
+  tokens,
+  { nouns = [], labels = {}, parts = [], at = '' } = {},
+) => {
+  const dir = path.join(templateDir, 'messages');
+  const known = fs
+    .readdirSync(dir)
+    .map((file) => path.basename(file, '.json'))
+    .sort();
+  /** @type {Record<string, LocaleCopy>} */
+  const copy = {};
+  for (const locale of new Set([...known, ...Object.keys(labels)])) {
+    const isKnown = known.includes(locale);
+    /** @type {string[]} */
+    const pending = [];
+    /** @param {unknown} node @param {string} key @returns {unknown} */
+    const translate = (node, key) => {
+      if (typeof node === 'string') {
+        const label = labels[locale];
+        const names = nouns.some((noun) => node.includes(noun));
+        const isTranslated = isKnown
+          ? !names || locale === SOURCE_LOCALE || label !== undefined
+          : nouns.includes(node);
+        if (!isTranslated) pending.push(key);
+        return fill(node, {
+          ...tokens,
+          ...(label === undefined
+            ? {}
+            : Object.fromEntries(nouns.map((noun) => [noun, label]))),
+        });
+      }
+      return Object.fromEntries(
+        Object.entries(/** @type {Record<string, unknown>} */ (node)).flatMap(
+          ([name, child]) => {
+            // "delete?write": only with every part named after "?".
+            const [own = '', needs] = name.split('?');
+            if (needs && !needs.split('+').every((p) => parts.includes(p))) {
+              return [];
+            }
+            const filled = fill(own, tokens);
+            return [
+              [filled, translate(child, key ? `${key}.${filled}` : filled)],
+            ];
+          },
+        ),
+      );
+    };
+    const prefix = fill(at, tokens);
+    const messages = translate(
+      parseJson(
+        fs.readFileSync(
+          path.join(dir, `${isKnown ? locale : SOURCE_LOCALE}.json`),
+          'utf8',
+        ),
       ),
-    }));
+      prefix,
+    );
+    copy[locale] = {
+      messages: /** @type {Record<string, unknown>} */ (
+        prefix
+          .split('.')
+          .filter(Boolean)
+          .reduceRight((child, name) => ({ [name]: child }), messages)
+      ),
+      pending,
+    };
+  }
+  return copy;
+};
+
+/** Several copies in one. @param {Array<Record<string, LocaleCopy>>} copies @returns {Record<string, LocaleCopy>} */
+export const joinCopies = (...copies) => {
+  /** @type {Record<string, LocaleCopy>} */
+  const joined = {};
+  for (const copy of copies) {
+    for (const [locale, { messages, pending }] of Object.entries(copy)) {
+      const target = (joined[locale] ??= { messages: {}, pending: [] });
+      mergeCopy(target.messages, structuredClone(messages));
+      target.pending.push(...pending);
+    }
+  }
+  return joined;
+};
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 const isGroup = (value) =>
@@ -188,143 +330,320 @@ export const mergeCopy = (target, source) => {
   }
 };
 
-/** @param {string} text @returns {unknown} */
-const parseJson = (text) => JSON.parse(text);
-
-/** @param {string} file */
-const readJson = (file) =>
-  /** @type {Record<string, unknown>} */ (
-    parseJson(fs.readFileSync(file, 'utf8'))
+/**
+ * The source with a named import added: to the statement that already
+ * imports from that module, or as a new one after the last import of its
+ * kind (packages and project modules come before relative ones).
+ * @param {string} source
+ * @param {{ name: string, from: string }} added
+ */
+export const addImport = (source, { name, from }) => {
+  const file = ts.createSourceFile(
+    'file.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
   );
+  const imports = file.statements.filter(ts.isImportDeclaration);
+  for (const statement of imports) {
+    const bindings = statement.importClause?.namedBindings;
+    if (
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.moduleSpecifier.text !== from ||
+      statement.importClause?.phaseModifier ||
+      !bindings ||
+      !ts.isNamedImports(bindings)
+    ) {
+      continue;
+    }
+    if (bindings.elements.some((element) => element.name.text === name)) {
+      return source;
+    }
+    const at = bindings.elements.at(-1)?.getEnd() ?? bindings.getStart() + 1;
+    return `${source.slice(0, at)}, ${name}${source.slice(at)}`;
+  }
+  const line = `import { ${name} } from '${from}';`;
+  const isRelative = (/** @type {string} */ module) => module.startsWith('.');
+  const last = imports.findLast(
+    ({ moduleSpecifier }) =>
+      isRelative(from) ||
+      (ts.isStringLiteral(moduleSpecifier) &&
+        !isRelative(moduleSpecifier.text)),
+  );
+  if (last) {
+    return `${source.slice(0, last.getEnd())}\n${line}${source.slice(last.getEnd())}`;
+  }
+  const at = imports[0]?.getStart() ?? 0;
+  return `${source.slice(0, at)}${line}\n${source.slice(at)}`;
+};
+
+const SOURCE_LOCALE = 'en-US';
+const LOCALES_DIR = 'src/i18n/locales';
+
+/** @param {Record<string, unknown>} messages @param {string} key dotted */
+const textAt = (messages, key) => flattenMessages(messages).get(key);
 
 /**
- * Validates the whole plan, prints it, and (unless dry run) applies it.
+ * Everything the plan would change, computed and formatted in memory.
  * @param {string} root
  * @param {Plan} plan
- * @param {{ dryRun: boolean }} options
+ * @returns {Promise<{
+ *   conflicts: Conflict[],
+ *   operations: import('./adoption/plan.mjs').Operation[],
+ *   applied: Edit[],
+ *   manual: string[],
+ *   locales: string[],
+ *   keys: string[],
+ *   pending: Record<string, string[]>,
+ * }>}
  */
-export const runPlan = (root, plan, { dryRun }) => {
+export const preparePlan = async (root, plan) => {
   const abs = (/** @type {string} */ file) => path.join(root, file);
-  const localesDir = abs('src/i18n/locales');
-  const localeFiles = fs
-    .readdirSync(localesDir)
-    .filter((file) => file.endsWith('.json') && file !== 'pseudo.json')
-    .map((file) => path.join(localesDir, file));
+  const read = (/** @type {string} */ file) =>
+    fs.readFileSync(abs(file), 'utf8');
+  /** @type {Conflict[]} */
+  const conflicts = [];
+  /** @type {Map<string, { kind: 'create' | 'edit', content: string, details: string[] }>} */
+  const results = new Map();
 
-  // --- Validate everything first ---------------------------------------
-  const duplicates = duplicateDestinations(plan.creates);
-  if (duplicates.length) {
-    fail(
-      [
-        `${plan.title} would create the same file more than once:`,
-        ...duplicates.map((paths) => `  ${paths.join(' and ')}`),
-        'Two inputs became the same name (case and dashes are not kept); rename one. Nothing was changed.',
-      ].join('\n'),
-    );
+  // --- Files --------------------------------------------------------------
+  for (const paths of duplicateDestinations(plan.creates)) {
+    conflicts.push({
+      code: 'duplicate',
+      message: `${paths.join(' and ')} would be the same file. Two inputs became the same name (case and dashes are not kept); rename one.`,
+      ...(paths[0] ? { path: paths[0] } : {}),
+    });
   }
   for (const file of plan.creates) {
     if (fs.existsSync(abs(file.path))) {
-      fail(`${file.path} already exists. Nothing was changed.`);
+      conflicts.push({
+        code: 'exists',
+        message: `${file.path} already exists.`,
+        path: file.path,
+      });
     }
+    results.set(file.path, {
+      kind: 'create',
+      content: file.content,
+      details: [],
+    });
   }
-  const newKeys = leafKeys(plan.copy);
-  const conflicts = localeFiles.flatMap((file) =>
-    copyConflicts(readJson(file), plan.copy).map(
-      (conflict) => `  ${path.relative(root, file)}: ${conflict}`,
-    ),
-  );
-  if (conflicts.length) {
-    fail(
-      [
-        `${plan.title} cannot add its copy without changing existing translations:`,
-        ...conflicts,
-        'Generated copy only adds keys: replacing or reshaping one would break the screens that use it. Choose another name (the copy keys come from it). Nothing was changed.',
-      ].join('\n'),
-    );
-  }
-  /** @type {Map<string, string>} */
-  const edited = new Map();
-  /** @type {string[]} */
-  const manual = [];
+
+  // --- Registrations --------------------------------------------------------
+  const manual = [...(plan.manual ?? [])];
   /** @type {Edit[]} */
   const applied = [];
   for (const edit of plan.edits) {
     const current =
-      edited.get(edit.path) ??
-      (fs.existsSync(abs(edit.path))
-        ? fs.readFileSync(abs(edit.path), 'utf8')
-        : null);
+      results.get(edit.path)?.content ??
+      (fs.existsSync(abs(edit.path)) ? read(edit.path) : null);
     const lines = current?.split('\n') ?? [];
     const index = lines.findIndex((line) => line.includes(edit.marker));
     if (current === null || index === -1) {
-      if (edit.optional) {
-        manual.push(edit.optional);
-        continue;
+      if (edit.optional) manual.push(edit.optional);
+      else {
+        conflicts.push({
+          code: 'marker',
+          message: `${edit.path}: marker "${edit.marker}" not found, so this cannot be automated: ${edit.description}. Restore the marker (docs/recipes/README.md) and run again.`,
+          path: edit.path,
+        });
       }
-      fail(
-        `${edit.path}: marker "${edit.marker}" not found, so ${edit.description} cannot be automated. Restore the marker (see docs/recipes/README.md) and run again. Nothing was changed.`,
-      );
+      continue;
     }
     const indent = /^\s*/.exec(lines[index] ?? '')?.[0] ?? '';
-    const block = edit.insert
-      .split('\n')
-      .map((line) => (line ? `${indent}${line}` : line));
-    lines.splice(index, 0, ...block);
-    edited.set(edit.path, lines.join('\n'));
+    lines.splice(
+      index,
+      0,
+      ...edit.insert
+        .split('\n')
+        .map((line) => (line ? `${indent}${line}` : line)),
+    );
+    const content = (edit.imports ?? []).reduce(addImport, lines.join('\n'));
+    results.set(edit.path, {
+      kind: results.get(edit.path)?.kind ?? 'edit',
+      content,
+      details: [...(results.get(edit.path)?.details ?? []), edit.description],
+    });
     applied.push(edit);
   }
 
-  // --- Report -----------------------------------------------------------
-  console.log(`[gen] ${plan.title}${dryRun ? ' — dry run' : ''}`);
-  for (const file of plan.creates) console.log(`  create  ${file.path}`);
-  for (const edit of applied) {
-    console.log(`  update  ${edit.path} (${edit.description})`);
-  }
-  if (newKeys.length) {
-    console.log(
-      `  copy    ${newKeys.join(', ')} in ${localeFiles.length} locales (+ pseudo regenerated)`,
-    );
-  }
-  for (const step of manual) console.log(`  manual  ${step}`);
-  if (dryRun) {
-    console.log('[gen] Dry run: nothing was written.');
-    return;
-  }
-
-  // --- Write --------------------------------------------------------------
-  for (const file of plan.creates) {
-    fs.mkdirSync(path.dirname(abs(file.path)), { recursive: true });
-    fs.writeFileSync(abs(file.path), file.content, { flag: 'wx' });
-  }
-  for (const [file, text] of edited) fs.writeFileSync(abs(file), text);
-  if (newKeys.length) {
-    for (const file of localeFiles) {
-      const locale = readJson(file);
-      mergeCopy(locale, structuredClone(plan.copy));
-      fs.writeFileSync(file, `${JSON.stringify(locale, null, 2)}\n`);
-    }
-  }
-
-  /** @param {string} command @param {string[]} args */
-  const run = (command, args) => {
-    const result = spawnSync(command, args, { cwd: root, stdio: 'inherit' });
-    if (result.status !== 0) {
-      fail(
-        `"${command} ${args.join(' ')}" failed. Files were written; fix and re-run it.`,
+  // --- Copy -----------------------------------------------------------------
+  const source = plan.copy[SOURCE_LOCALE]?.messages ?? {};
+  const keys = [...flattenMessages(source).keys()];
+  /** @type {Record<string, string[]>} */
+  const pending = {};
+  const locales = fs
+    .readdirSync(abs(LOCALES_DIR))
+    .filter((file) => file.endsWith('.json') && file !== 'pseudo.json')
+    .map((file) => path.basename(file, '.json'))
+    .sort();
+  if (keys.length) {
+    /** @type {Record<string, unknown>} */
+    let sourceMessages = {};
+    /** @type {Record<string, Record<string, string>>} */
+    const ledger = fs.existsSync(abs(PENDING_FILE))
+      ? /** @type {import('./i18n.mjs').PendingLedger} */ (
+          parseJson(read(PENDING_FILE))
+        )
+      : {};
+    for (const locale of locales) {
+      const file = `${LOCALES_DIR}/${locale}.json`;
+      const messages = /** @type {Record<string, unknown>} */ (
+        parseJson(read(file))
       );
+      const planned = plan.copy[locale];
+      // A locale the templates do not know gets the English text.
+      const copy = structuredClone(planned?.messages ?? source);
+      conflicts.push(
+        ...copyConflicts(messages, copy).map((conflict) => ({
+          code: 'copy',
+          message: `${file}: ${conflict}. Generated copy only adds keys: replacing or reshaping one would break the screens that use it. Choose another name (the copy keys come from it).`,
+          path: file,
+        })),
+      );
+      mergeCopy(messages, copy);
+      if (locale === SOURCE_LOCALE) sourceMessages = messages;
+      const copied = planned ? planned.pending : keys;
+      if (locale !== SOURCE_LOCALE && copied.length) {
+        pending[locale] = copied;
+        const entries = (ledger[locale] ??= {});
+        for (const key of copied) entries[key] = String(textAt(copy, key));
+      }
+      results.set(file, {
+        kind: 'edit',
+        content: JSON.stringify(messages, null, 2),
+        details: [`${keys.length} texts`],
+      });
     }
-  };
-  run(process.execPath, [abs('scripts/i18n-pseudo.mjs')]);
-  run(abs('node_modules/.bin/prettier'), [
-    '--write',
-    '--log-level=warn',
-    ...plan.creates.map((file) => file.path),
-    ...edited.keys(),
-    'src/i18n/locales',
-  ]);
+    results.set(`${LOCALES_DIR}/pseudo.json`, {
+      kind: fs.existsSync(abs(`${LOCALES_DIR}/pseudo.json`))
+        ? 'edit'
+        : 'create',
+      content: JSON.stringify(pseudoMessages(sourceMessages), null, 2),
+      details: ['regenerated'],
+    });
+    if (Object.keys(pending).length) {
+      results.set(PENDING_FILE, {
+        kind: fs.existsSync(abs(PENDING_FILE)) ? 'edit' : 'create',
+        content: JSON.stringify(ledger, null, 2),
+        details: ['texts to translate'],
+      });
+    }
+  }
 
-  console.log('[gen] Done. Next steps:');
-  [...manual, ...plan.next].forEach((step, index) =>
-    console.log(`  ${index + 1}. ${step}`),
-  );
+  // --- Format: what is written is what a formatter leaves alone ---------------
+  /** @type {import('./adoption/plan.mjs').Operation[]} */
+  const operations = [];
+  if (!conflicts.length) {
+    const config = await prettier.resolveConfig(abs('package.json'));
+    for (const [file, { kind, content, details }] of results) {
+      try {
+        operations.push({
+          kind,
+          path: file,
+          details,
+          content: await prettier.format(content, {
+            ...config,
+            filepath: abs(file),
+          }),
+        });
+      } catch (error) {
+        conflicts.push({
+          code: 'format',
+          message: `${file} would not be valid code: ${error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error)}`,
+          path: file,
+        });
+      }
+    }
+  }
+  return { conflicts, operations, applied, manual, locales, keys, pending };
+};
+
+/**
+ * The machine-readable plan of `--json`. Fields may be added; existing ones
+ * keep their meaning while `version` is 1.
+ * @typedef {{
+ *   version: 1,
+ *   status: 'ready' | 'applied' | 'refused' | 'failed',
+ *   title: string | null,
+ *   creates: string[],
+ *   edits: Array<{ path: string, marker: string, change: string }>,
+ *   copy: { keys: string[], locales: string[], pending: Record<string, string[]> },
+ *   conflicts: Conflict[],
+ *   manual: string[],
+ *   notes: string[],
+ *   next: string[],
+ *   verify: string[],
+ * }} PlanReport
+ *   ready: a dry run that a real run would apply as listed;
+ *   refused: see conflicts, nothing changed; failed: see conflicts, a write
+ *   failed and was undone
+ */
+
+/** @param {Partial<PlanReport> & Pick<PlanReport, 'status'>} report @returns {PlanReport} */
+export const planReport = (report) => ({
+  version: 1,
+  title: null,
+  creates: [],
+  edits: [],
+  copy: { keys: [], locales: [], pending: {} },
+  conflicts: [],
+  manual: [],
+  notes: [],
+  next: [],
+  verify: [],
+  ...report,
+});
+
+/**
+ * Prepares the plan and, unless it is a dry run, applies it.
+ * @param {string} root
+ * @param {Plan} plan
+ * @param {{ dryRun: boolean }} options
+ * @returns {Promise<PlanReport>}
+ */
+export const runPlan = async (root, plan, { dryRun }) => {
+  const prepared = await preparePlan(root, plan);
+  const about = {
+    title: plan.title,
+    creates: plan.creates.map((file) => file.path),
+    edits: prepared.applied.map(({ path: file, marker, description }) => ({
+      path: file,
+      marker,
+      change: description,
+    })),
+    copy: {
+      keys: prepared.keys,
+      locales: prepared.keys.length ? prepared.locales : [],
+      pending: prepared.pending,
+    },
+    manual: prepared.manual,
+    notes: plan.notes ?? [],
+    next: plan.next,
+    verify: plan.verify ?? ['pnpm validate'],
+  };
+  if (prepared.conflicts.length) {
+    return planReport({
+      ...about,
+      status: 'refused',
+      conflicts: prepared.conflicts,
+    });
+  }
+  if (dryRun) return planReport({ ...about, status: 'ready' });
+  try {
+    applyOperations(root, prepared.operations);
+  } catch (error) {
+    return planReport({
+      ...about,
+      status: 'failed',
+      conflicts: [
+        {
+          code: 'write',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      ],
+    });
+  }
+  return planReport({ ...about, status: 'applied' });
 };

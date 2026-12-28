@@ -4,18 +4,27 @@ import type { Decorator, Preview } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { configure } from 'storybook/test';
 import { ThemeProvider } from 'styled-components';
 
+import { queryClientDefaults } from '../src/api/queryClient';
 import { ToastProvider } from '../src/components/Toast';
 import type { Locale } from '../src/i18n';
+import { OFFERED_LOCALES } from '../src/i18n/languages';
 import { I18nProvider } from '../src/i18n/provider';
 import { startMockWorker } from '../src/mocks/browser';
 import { resetMockData } from '../src/mocks/handlers';
 import { FontStyles } from '../src/styles/fonts';
 import { GlobalStyle } from '../src/styles/global';
-import { base } from '../src/styles/themes/base';
+import { brand } from '../src/styles/themes/brand';
+import { addEveryLocale } from '../src/test/locales';
 
-const LOCALES: Locale[] = ['en-US', 'pt-BR', 'es-ES', 'pseudo'];
+// Mock answers take up to 0.4 s each, and a cold browser its time: the
+// default of 1 s for findBy…/waitFor makes stories fail now and then.
+configure({ asyncUtilTimeout: 5000 });
+
+addEveryLocale();
+const LOCALES: Locale[] = [...OFFERED_LOCALES, 'pseudo'];
 
 const StoryProviders = ({
   locale,
@@ -29,14 +38,14 @@ const StoryProviders = ({
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: false },
-          mutations: { retry: false },
+          queries: { ...queryClientDefaults.queries, retry: false },
+          mutations: { ...queryClientDefaults.mutations, retry: false },
         },
       }),
   );
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={base}>
+      <ThemeProvider theme={brand}>
         <GlobalStyle />
         <FontStyles />
         <div className="app-root">

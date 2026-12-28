@@ -7,6 +7,7 @@ import { ErrorState } from 'components/ErrorState';
 import { Field } from 'components/Form/Field';
 import { Select } from 'components/Form/Select';
 import { LoadingState } from 'components/LoadingState';
+import { OutdatedNotice } from 'components/OutdatedNotice';
 import { Skeleton } from 'components/Skeleton';
 import { useI18n } from 'i18n/provider';
 
@@ -72,10 +73,10 @@ export const ResourceCatalog = ({ filter, onFilterChange }: Props) => {
             )}
           </Field>
         </_ResourceCatalogFilter>
-        {catalog.view === 'empty' ? null : createButton}
+        {catalog.status === 'empty' ? null : createButton}
       </_ResourceCatalogToolbar>
 
-      {catalog.view === 'pending' ? (
+      {catalog.status === 'loading' ? (
         <_ResourceCatalogPlaceholder>
           <LoadingState label={t('resources.list.loading')} />
           <Skeleton height="xxl" />
@@ -83,16 +84,24 @@ export const ResourceCatalog = ({ filter, onFilterChange }: Props) => {
         </_ResourceCatalogPlaceholder>
       ) : null}
 
-      {catalog.view === 'error' && catalog.listErrorKey ? (
+      {catalog.loadErrorKey ? (
         <ErrorState
           title={t('resources.list.errorTitle')}
-          description={t(catalog.listErrorKey)}
+          description={t(catalog.loadErrorKey)}
           onRetry={catalog.retry}
-          isRetrying={catalog.isRetrying}
+          isRetrying={catalog.isFetching}
         />
       ) : null}
 
-      {catalog.view === 'empty' ? (
+      {catalog.refreshErrorKey ? (
+        <OutdatedNotice
+          reason={t(catalog.refreshErrorKey)}
+          onRefresh={catalog.retry}
+          isRefreshing={catalog.isFetching}
+        />
+      ) : null}
+
+      {catalog.status === 'empty' ? (
         <EmptyState
           title={
             filter === 'all'
@@ -104,7 +113,7 @@ export const ResourceCatalog = ({ filter, onFilterChange }: Props) => {
         />
       ) : null}
 
-      {catalog.view === 'success' ? (
+      {catalog.status === 'ready' ? (
         <ResourceItems
           items={catalog.items}
           onEdit={catalog.openEdit}

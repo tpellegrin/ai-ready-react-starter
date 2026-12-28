@@ -39,7 +39,7 @@ const GLOBAL = [
   /^\.github\//,
   /^index\.html$/,
   /^\.env(\.[\w.-]+)?$/,
-  /^starter\.manifest\.json$/,
+  /^starter\.(manifest|baseline)\.json$/,
   /^src\/test\//,
   /^src\/main\.tsx$/,
   /^src\/vite-env\.d\.ts$/,
@@ -239,6 +239,7 @@ export const selectAffected = (changes, steps, { existing }) => {
   );
   if (!source.length) skip('architecture', 'no source changes');
 
+  skip('baseline', 'needs the full run: removable starter code may change');
   skip('tooling', 'scripts/ unchanged');
 
   if (!source.length && !locales.length) {

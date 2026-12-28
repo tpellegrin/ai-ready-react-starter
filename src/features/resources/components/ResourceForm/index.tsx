@@ -25,14 +25,21 @@ type Props = {
   resource?: Resource | undefined;
   onSaved: (saved: Resource) => void;
   onCancel: () => void;
+  onSubmittingChange?: ((isSubmitting: boolean) => void) | undefined;
 };
 
-export const ResourceForm = ({ resource, onSaved, onCancel }: Props) => {
+export const ResourceForm = ({
+  resource,
+  onSaved,
+  onCancel,
+  onSubmittingChange,
+}: Props) => {
   const { t } = useI18n();
   const fieldError = useFieldErrorMessage();
-  const { form, formErrorKey, isSaving, onSubmit } = useResourceForm({
+  const { form, formErrorKey, isSubmitting, onSubmit } = useResourceForm({
     resource,
     onSaved,
+    onSubmittingChange,
   });
   const { errors } = form.formState;
 
@@ -142,13 +149,14 @@ export const ResourceForm = ({ resource, onSaved, onCancel }: Props) => {
           isCompact
           variant="secondary"
           label={t('common.actions.cancel')}
+          disabled={isSubmitting}
           onClick={onCancel}
         />
         <Button
           isCompact
           type="submit"
           label={t('resources.actions.save')}
-          isPending={isSaving}
+          isPending={isSubmitting}
           pendingLabel={t('common.status.saving')}
         />
       </_ResourceFormActions>

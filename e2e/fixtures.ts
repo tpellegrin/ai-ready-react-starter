@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type Page, type Route } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 
 /**
  * Routing uses hash URLs, so every in-app path is `<base>#<path>`. Relative
@@ -56,21 +56,101 @@ export const axeViolations = async (page: Page) => {
   return results.violations;
 };
 
-/** Any axe violation (see axeViolations) fails the test. */
+/**
+ * What sticks out at the side, one line per area (WCAG 1.4.10, Reflow). The
+ * document's own width does not tell: the layouts scroll inside
+ * `data-app-scroller` elements and cut off what is too wide there. Drawings
+ * that are cut off by their own container are fine; one pixel is rounding.
+ */
+export const tooWide = async (page: Page): Promise<string[]> => {
+  await settleMotion(page);
+  return page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll(
+        'html, [data-app-scroller], [role="dialog"], [role="alertdialog"]',
+      ),
+    ).flatMap((area) => {
+      const { left, right } = area.getBoundingClientRect();
+      const excess = Math.max(
+        area.scrollWidth - area.clientWidth,
+        right - window.innerWidth,
+        -left,
+      );
+      if (excess <= 1) return [];
+      // The innermost element that ends where the content ends.
+      const end = left + area.clientLeft + area.scrollWidth;
+      const widest =
+        Array.from(area.querySelectorAll('*')).findLast(
+          (element) =>
+            Math.abs(element.getBoundingClientRect().right - end) <= 1,
+        ) ?? area;
+      const text = widest.textContent.trim().replace(/\s+/g, ' ');
+      return [
+        `${Math.round(excess)} px too wide: <${widest.localName}> "${text.slice(0, 40)}"`,
+      ];
+    }),
+  );
+};
+
+/**
+ * Fails on any axe violation (see axeViolations), and when something is
+ * wider than the screen (see tooWide).
+ */
 export const expectNoA11yViolations = async (page: Page) => {
   const violations = await axeViolations(page);
-  const summary = violations.map(
-    (violation) =>
-      `${violation.id} (${violation.impact ?? 'n/a'}): ${violation.help}\n    ${violation.nodes
-        .slice(0, 3)
-        .map((node) => node.target.join(' '))
-        .join('\n    ')}`,
-  );
+  const wide = await tooWide(page);
+  const summary = [
+    ...violations.map(
+      (violation) =>
+        `${violation.id} (${violation.impact ?? 'n/a'}): ${violation.help}\n    ${violation.nodes
+          .slice(0, 3)
+          .map((node) => node.target.join(' '))
+          .join('\n    ')}`,
+    ),
+    ...wide,
+  ];
   // The ids lead the message: `pnpm verify` reports its first line.
   expect(
     summary,
-    `accessibility violations: ${violations.map((v) => v.id).join(', ')}`,
+    `accessibility violations: ${[...violations.map((v) => v.id), ...wide].join(', ')}`,
   ).toEqual([]);
+};
+
+/**
+ * What nobody can scroll to, one line per area. The document and the stage
+ * of the routes do not scroll, a `data-app-scroller` in them does: what is
+ * taller than the window outside of one is lost.
+ */
+export const cutOff = async (page: Page): Promise<string[]> => {
+  await settleMotion(page);
+  return page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll('html, body, .app-root, .routes-stage'),
+    ).flatMap((area) => {
+      const excess = area.scrollHeight - area.clientHeight;
+      if (excess <= 1) return [];
+      const last = Array.from(area.querySelectorAll('a, button, p')).at(-1);
+      const text = last?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+      return [
+        `${excess} px cut off at the bottom, down to "${text.slice(0, 40)}"`,
+      ];
+    }),
+  );
+};
+
+/**
+ * The page fits the narrowest screen without scrolling sideways, and people
+ * can scroll to all of it in the window a desktop has at 400 % zoom. The
+ * page stays that narrow.
+ */
+export const expectFitsSmallScreen = async (page: Page) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const wide = await tooWide(page);
+  expect(wide, `at 320 px: ${wide.join(', ')}`).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 256 });
+  const lost = await cutOff(page);
+  expect(lost, `at 400 % zoom: ${lost.join(', ')}`).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 640 });
 };
 
 /**
@@ -88,7 +168,8 @@ const ENGINE_NOTICES = [
  * Every test fails on uncaught page errors and console errors, so runtime
  * problems cannot hide behind a passing assertion. Tests that provoke HTTP
  * errors on purpose allow Chromium's matching "Failed to load resource" logs
- * with `test.use({ allowedConsoleErrors: [...] })`.
+ * with `test.use({ allowedConsoleErrors: [/one pattern|another/] })`: one
+ * pattern, because Playwright reads `[a, b]` there as `[value, options]`.
  */
 export const test = base.extend<{
   allowedConsoleErrors: RegExp[];
@@ -97,6 +178,11 @@ export const test = base.extend<{
   allowedConsoleErrors: [[], { option: true }],
   consoleErrors: [
     async ({ page, allowedConsoleErrors }, use) => {
+      if (!Array.isArray(allowedConsoleErrors)) {
+        throw new Error(
+          'test.use({ allowedConsoleErrors: [a, b] }) does not reach the test: Playwright reads a second item as options. Join the patterns: [/a|b/].',
+        );
+      }
       const errors: string[] = [];
       page.on('pageerror', (error) =>
         errors.push(`pageerror: ${error.message}`),
@@ -120,33 +206,6 @@ export const test = base.extend<{
   ],
 });
 
-/** Demo builds only: sign in through storage once per test (skips the UI). */
-export const seedDemoSession = (
-  page: Page,
-  { email = 'e2e@example.com', needsOnboarding = false } = {},
-) =>
-  page.addInitScript(
-    ({ email, needsOnboarding }) => {
-      // Init scripts also run in about:blank, where storage is not available.
-      if (location.protocol === 'about:') return;
-      if (sessionStorage.getItem('e2e.seeded')) return;
-      sessionStorage.setItem('e2e.seeded', '1');
-      localStorage.setItem(
-        'starter.demo.session',
-        JSON.stringify({
-          id: `demo:${email}`,
-          email,
-          name: 'Demo User',
-          needsOnboarding,
-        }),
-      );
-      if (!needsOnboarding) {
-        localStorage.setItem('starter.demo.onboarded', JSON.stringify([email]));
-      }
-    },
-    { email, needsOnboarding },
-  );
-
 /**
  * Flow steps ignore navigation while their slide transition runs (a
  * deliberate double-advance guard); wait until the layout reports it done.
@@ -154,106 +213,17 @@ export const seedDemoSession = (
 export const waitForRouteTransition = (page: Page) =>
   expect(page.locator('[data-transitioning]')).toHaveCount(0);
 
+/** Where the header has no room for the navigation, a button opens it. */
+export const openMenu = async (page: Page) => {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
+};
+
 /** A toast by its text (Radix also renders a hidden copy for announcements). */
 export const toast = (page: Page, text: string) =>
   page.getByRole('region', { name: /Notifications/ }).getByText(text);
 
-/** Demo builds only: make the next request to a mock endpoint fail (500). */
-export const injectMockFault = (page: Page, fault: string) =>
-  page.evaluate((name) => {
-    const current = sessionStorage.getItem('starter.mocks.faults');
-    sessionStorage.setItem(
-      'starter.mocks.faults',
-      current ? `${current},${name}` : name,
-    );
-  }, fault);
-
 export { expect };
-
-/**
- * Production builds only: a stateful fake of the cookie-session contract
- * (src/auth/adapters/session.ts) through page.route, so journeys run against
- * a real build without a backend. `fail` makes the next call of an endpoint
- * answer with that status once.
- */
-export const fakeSessionApi = async (
-  page: Page,
-  {
-    signedIn = false,
-    needsOnboarding = false,
-  }: { signedIn?: boolean; needsOnboarding?: boolean } = {},
-) => {
-  const state = {
-    signedIn,
-    user: {
-      id: 'user-1',
-      email: 'ada@example.com',
-      name: 'Ada',
-      needsOnboarding,
-    },
-    calls: { restore: 0, signIn: 0, signOut: 0, onboarding: 0 },
-    failures: new Map<string, number>(),
-    fail(
-      endpoint: 'restore' | 'signIn' | 'signOut' | 'onboarding',
-      status: number,
-    ) {
-      state.failures.set(endpoint, status);
-    },
-  };
-  const json = (route: Route, status: number, body?: unknown) =>
-    route.fulfill({
-      status,
-      contentType: 'application/json',
-      body: body === undefined ? '' : JSON.stringify(body),
-    });
-  const failure = (endpoint: string) => {
-    const status = state.failures.get(endpoint);
-    state.failures.delete(endpoint);
-    return status;
-  };
-  await page.route('**/api/session/onboarding', async (route) => {
-    state.calls.onboarding += 1;
-    const status = failure('onboarding');
-    if (status) return json(route, status, { status });
-    if (!state.signedIn) return json(route, 401);
-    state.user = { ...state.user, needsOnboarding: false };
-    return json(route, 200, { user: state.user });
-  });
-  await page.route('**/api/session', async (route) => {
-    const method = route.request().method();
-    if (method === 'GET') {
-      state.calls.restore += 1;
-      const status = failure('restore');
-      if (status) return json(route, status, { status });
-      return state.signedIn
-        ? json(route, 200, { user: state.user })
-        : json(route, 401);
-    }
-    if (method === 'POST') {
-      state.calls.signIn += 1;
-      const body = route.request().postDataJSON() as { password?: string };
-      if (body.password === 'wrong') return json(route, 401);
-      state.signedIn = true;
-      return json(route, 200, { user: state.user });
-    }
-    if (method === 'DELETE') {
-      state.calls.signOut += 1;
-      const status = failure('signOut');
-      if (status) return json(route, status, { status });
-      state.signedIn = false;
-      return route.fulfill({ status: 204 });
-    }
-    return json(route, 405);
-  });
-  return state;
-};
-
-/** Signs in through the UI (the app must be on the sign-in page). */
-export const signInWithForm = async (page: Page, password = 'secret') => {
-  await page.getByLabel('Email').fill('ada@example.com');
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-};
 
 /**
  * Longest movement on the page (seconds): transitions of motion properties

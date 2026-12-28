@@ -1,5 +1,6 @@
 import { Button } from 'components/Button';
 import { Flex } from 'components/Flex';
+import { PageTitle } from 'components/PageTitle';
 import { Text } from 'components/Text';
 import { LayoutFooter } from 'containers/Layouts/common/LayoutFooter';
 import { FlowLayout } from 'containers/Layouts/FlowLayout';
@@ -32,6 +33,7 @@ export function __Component__() {
       }
     >
       <Flex direction="column" gap="md">
+        <PageTitle>{t('__copyKey__.title')}</PageTitle>
         <Text as="h1" variant="headingLg">
           {t('__copyKey__.title')}
         </Text>

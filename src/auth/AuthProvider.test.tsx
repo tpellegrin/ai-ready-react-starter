@@ -5,7 +5,7 @@ import { StrictMode } from 'react';
 
 import { createFakeAuthAdapter, testUser } from 'test/auth';
 
-import { AuthProvider } from './AuthProvider';
+import { AuthProvider, type AuthProviderProps } from './AuthProvider';
 import { AuthError, type AuthAdapter, type User } from './types';
 import { useAuth } from './useAuth';
 
@@ -78,7 +78,7 @@ const renderProbe = (
     operationTimeoutMs,
     strict = false,
   }: {
-    onIdentityChange?: (next: User | null, previous: User | null) => void;
+    onIdentityChange?: AuthProviderProps['onIdentityChange'];
     operationTimeoutMs?: number;
     strict?: boolean;
   } = {},
@@ -502,7 +502,8 @@ describe('AuthProvider', () => {
     renderProbe(adapter, { onIdentityChange });
 
     await waitFor(() => expect(status()).toHaveTextContent('authenticated'));
-    expect(onIdentityChange).toHaveBeenLastCalledWith(testUser, null);
+    // Nobody knew yet who it was: not a guest who became this user.
+    expect(onIdentityChange).toHaveBeenLastCalledWith(testUser, undefined);
 
     await click(user, 'retry');
     await waitFor(() => expect(status()).toHaveTextContent('authenticated'));
@@ -511,6 +512,31 @@ describe('AuthProvider', () => {
     await click(user, 'sign out');
     await waitFor(() => expect(status()).toHaveTextContent('unauthenticated'));
     expect(onIdentityChange).toHaveBeenLastCalledWith(null, testUser);
+
+    await click(user, 'sign in');
+    await waitFor(() => expect(status()).toHaveTextContent('authenticated'));
+    expect(onIdentityChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ email: 'ada@example.com' }),
+      null,
+    );
+    expect(onIdentityChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports the end of an identity when a later check fails, then the next answer as the first', async () => {
+    const user = userEvent.setup();
+    const onIdentityChange = vi.fn();
+    const adapter = createFakeAuthAdapter({ user: testUser });
+    renderProbe(adapter, { onIdentityChange });
+    await waitFor(() => expect(status()).toHaveTextContent('authenticated'));
+
+    adapter.restoreSession.mockRejectedValueOnce(new Error('offline'));
+    await click(user, 'retry');
+    await waitFor(() => expect(status()).toHaveTextContent('error'));
+    expect(onIdentityChange).toHaveBeenLastCalledWith(null, testUser);
+
+    await click(user, 'retry');
+    await waitFor(() => expect(status()).toHaveTextContent('authenticated'));
+    expect(onIdentityChange).toHaveBeenLastCalledWith(testUser, undefined);
   });
 
   it('useAuth throws a clear error outside AuthProvider', () => {

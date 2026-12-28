@@ -48,11 +48,10 @@
       "intro": "Track and approve what the team spends."
     }
   },
-  "guest": {
+  "public": {
     "pricing": {
       "title": "Simple pricing for growing teams",
       "intro": "Send invoices, track expenses and get paid faster. Change or cancel your plan at any time.",
-      "signIn": "Sign in",
       "billing": {
         "legend": "Billing period",
         "monthly": "Monthly",

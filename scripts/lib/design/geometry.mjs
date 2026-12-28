@@ -22,10 +22,12 @@
  *   reference: Box | null,
  *   measured: { found: boolean, visible: boolean, count: number, box: Box | null } | null,
  *   deviation: boolean,
+ *   hidden?: boolean,
  * }} RegionInput
  * @typedef {'above' | 'below' | 'left' | 'right'} Side
  * @typedef {{
- *   id: string, label: string, status: 'found' | 'missing' | 'hidden' | 'not-measured',
+ *   id: string, label: string,
+ *   status: 'found' | 'missing' | 'hidden' | 'hidden as planned' | 'not-measured',
  *   size: { reference: Shares, render: Shares } | null,
  *   sizeDiffers: boolean,
  * }} RegionFinding
@@ -95,6 +97,15 @@ const inside = (inner, outer) => {
   return width > 0 && height > 0 && area > 0 && (width * height) / area >= 0.5;
 };
 
+/** How many regions were found, of those that should be: "6/7". @param {RegionFinding[]} regions */
+export const foundOf = (regions) => {
+  const expected = regions.filter(
+    ({ status }) => status !== 'not-measured' && status !== 'hidden as planned',
+  );
+  const found = expected.filter(({ status }) => status === 'found');
+  return `${found.length}/${expected.length}`;
+};
+
 /**
  * @param {{ regions: RegionInput[], referenceFrame: Frame | null, renderFrame: Frame }} input
  * @returns {Geometry}
@@ -105,13 +116,20 @@ export const compareGeometry = ({ regions, referenceFrame, renderFrame }) => {
   const findings = regions.map((region) => {
     const measured = region.measured;
     /** @type {RegionFinding['status']} */
-    const status = !measured
+    let status = !measured
       ? 'not-measured'
       : !measured.found
         ? 'missing'
         : !measured.visible
           ? 'hidden'
           : 'found';
+    if (region.hidden && status === 'found') {
+      failures.push(
+        `region "${region.id}" (${region.label}) is on screen, but the plan says this capture hides it`,
+      );
+    } else if (region.hidden && measured) {
+      status = 'hidden as planned';
+    }
     if (status === 'missing' || status === 'hidden') {
       failures.push(
         `region "${region.id}" (${region.label}) is ${status} in the render`,

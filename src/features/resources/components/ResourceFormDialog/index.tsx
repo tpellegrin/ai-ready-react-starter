@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { Dialog } from 'components/Dialog';
 import { useI18n } from 'i18n/provider';
 
@@ -18,6 +20,7 @@ type Props = {
 /** Create/edit dialog. The form remounts per opening, so it always resets. */
 export const ResourceFormDialog = ({ editor, onClose, onSaved }: Props) => {
   const { t } = useI18n();
+  const [isSaving, setIsSaving] = useState(false);
   const resource = editor.mode === 'edit' ? editor.resource : undefined;
 
   return (
@@ -26,6 +29,8 @@ export const ResourceFormDialog = ({ editor, onClose, onSaved }: Props) => {
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
+      isBusy={isSaving}
+      closeOnOutsideClick={false}
       title={
         editor.mode === 'edit'
           ? t('resources.form.editTitle')
@@ -37,6 +42,7 @@ export const ResourceFormDialog = ({ editor, onClose, onSaved }: Props) => {
           key={resource?.id ?? 'new'}
           resource={resource}
           onCancel={onClose}
+          onSubmittingChange={setIsSaving}
           onSaved={(saved) => onSaved(saved, editor.mode)}
         />
       )}

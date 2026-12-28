@@ -1,14 +1,7 @@
 import type { Page } from '@playwright/test';
 
-import {
-  currentAppPath,
-  expect,
-  gotoApp,
-  injectMockFault,
-  seedDemoSession,
-  test,
-  toast,
-} from '../fixtures';
+import { currentAppPath, expect, gotoApp, test, toast } from '../fixtures';
+import { injectMockFault, seedDemoSession } from './fixtures';
 
 test.use({
   // Fault-injection tests make the mock API answer 500 on purpose.

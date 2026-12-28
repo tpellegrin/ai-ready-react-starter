@@ -6,7 +6,9 @@ const FLOW_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 type FlowDefinitions = Readonly<
   Record<string, Readonly<Record<string, string | readonly string[]>>>
 >;
-type RouteGroups = Readonly<Record<string, readonly { path: string }[]>>;
+type RouteGroups = Readonly<
+  Record<string, readonly { path: string }[] | undefined>
+>;
 
 /**
  * Structural checks of the flow contract (docs/flows.md) that would
@@ -29,7 +31,7 @@ export const validateFlowContract = (
   const problems: string[] = [];
   const groupsByPath = new Map<string, string[]>();
   for (const [group, list] of Object.entries(routes)) {
-    for (const { path } of list) {
+    for (const { path } of list ?? []) {
       groupsByPath.set(path, [...(groupsByPath.get(path) ?? []), group]);
     }
   }

@@ -50,3 +50,30 @@ its references in markers, then run `pnpm adopt:check`.
 - `pnpm gen` covers features, components, pages and flows with one
   validated plan/apply core and `starter:gen` markers in the existing
   registries; `pnpm gen:check` no longer depends on removable code.
+
+## Amendment (2026-12): ownership, not folder names
+
+- Adoption deletes only what is provably the starter's and unchanged.
+  `starter.baseline.json` holds fingerprints of every removable file, region
+  and text, written by `pnpm adopt:baseline` and checked in CI. Before, it
+  deleted folders by name, together with whatever a product had put there.
+- It plans first and changes nothing when something is in the way: an edited
+  or unknown file, a link, an unclear marker, an import that would break. The
+  preview is the plan the run applies. A failed or killed run is undone or
+  completed on the next start.
+- Groups that are already gone are left out of the plan, so repeating a
+  command does nothing, also when the product has reused the names since.
+- The record keeps three things apart: the starter's release, its commit if
+  that is known, and the product's commit. `null` means unknown: a copy made
+  from a template has a history of its own, and records written before
+  1.0.0-rc.2 did not name the release.
+- `--after-update` finishes a commit taken from the starter: it resolves the
+  markers that came with it, removes files, texts and scripts of groups the
+  product does not have, and rewrites an old record. It never refuses because
+  a product reuses the name of a group that is gone; such a place is left
+  alone.
+- `--profile` chooses the kind of product
+  ([0019](0019-product-profiles.md)).
+- Alternatives considered: comparing with the starter's Git history (a
+  template or an archive has none), and a commit hash in the manifest (it
+  would have to contain itself).

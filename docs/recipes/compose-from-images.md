@@ -6,6 +6,9 @@ checked facts and browser evidence. You, the agent, look at the images and
 write the plan and the code; `pnpm design` prepares, validates, captures
 and reports. Why it works this way: [ADR 0017](../decisions/0017-image-guided-composition.md).
 
+No image? [Design it from a brief](design-from-brief.md): the same tools, with
+decisions in place of references.
+
 It is a development workflow, not an image-upload feature of the app, and
 not pixel cloning: the result uses the theme and the foundation's
 components, and every place where it differs from a reference on purpose
@@ -189,10 +192,12 @@ with the generated export.
 
 Two things this foundation does that references will not tell you:
 
-- `html`, `body` and the route stage do not scroll: a page taller than the
-  screen scrolls inside `MainLayout` (or `UserPageLayout`, which uses it).
-- `Text` headings keep the browser's default margins; where the reference
-  is tight, a local wrapper sets them to zero and spaces with tokens.
+- `html` and `body` do not scroll. A page scrolls inside its layout
+  (`MainLayout`, `UserPageLayout`, `SiteLayout`) or, without one, inside the
+  route outlet: `100vh` in a design is `min-height: 100dvh` here, never a fixed
+  height.
+- Text has no margins of its own: space comes from the layout around it
+  (`Flex gap`, tokens in your own `styles.ts`).
 
 ## 6. Capture
 
@@ -204,6 +209,16 @@ every API call answered with fixed data (`api`, with `hold` for a loading
 state), `steps` to reach the state (click, fill, press, check, select,
 hover by locator), explicit `ready` conditions, and the `extent`. For a
 high-fidelity reference, capture at its stated width and scale.
+
+What a small screen folds away on purpose, such as links behind the header's
+Menu button, goes into that capture's `hidden` (region ids): it is not
+missing then, and the capture fails if it is on screen after all. The
+`responsive` entry says how people get to it.
+
+Write every locator in English, also for captures in another language: a
+text that is one of the project's messages is looked up in that language.
+`"locale": "pseudo"` shows long, accented English, to see what a language
+nobody has translated yet would do to the layout.
 
 The viewport is never resized: `vh` units, height media queries and sticky
 elements render as they do for a person at that size. `extent` says how
@@ -241,10 +256,11 @@ sizes, and the plan's deviations; `summary.md` is the pull-request version.
 Mechanical checks (pass/fail): the capture completed and Playwright
 reported its test as passed (a console error, page error or failure after
 the screenshot fails it; the screenshot is kept), a `scroll` extent reached
-the end, every region with a locator is found and visible, siblings keep the reference's arrangement
+the end, every region with a locator is found and visible (also behind an
+open dialog), siblings keep the reference's arrangement
 (above/below, left/right on a row — a documented deviation excuses one),
 children stay inside their parent when they are in the reference, no axe
-violations, no API call outside `api`. Sizes are measurements (shares of
+violations, nothing wider than the screen, no API call outside `api`. Sizes are measurements (shares of
 the frame width), never a similarity score. A sketch is judged by
 hierarchy, completeness, order and proportions, not pixels.
 
@@ -453,9 +469,13 @@ would be told.
 - Only PNG and JPEG; no Figma or other design-tool integration.
 - Regression baselines are platform-specific by design.
 
+<!-- starter:maintenance-start -->
+
 ## Demonstrations
 
 Two complete runs, replayed by `pnpm adopt:check --scenario design` after
 both starter groups are removed: a sketched Expenses page and a
 high-fidelity Pricing page. References, plans, product code and the
 evidence index: [scripts/adoption/design](../../scripts/adoption/design/README.md).
+
+<!-- starter:maintenance-end -->

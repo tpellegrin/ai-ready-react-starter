@@ -6,6 +6,7 @@ import {
 } from '@radix-ui/react-dialog';
 import type { ReactNode } from 'react';
 
+import { Icon } from 'components/Icon';
 import { Text } from 'components/Text';
 import { useI18n } from 'i18n/provider';
 
@@ -28,6 +29,13 @@ type Props = {
   footer?: ReactNode;
   /** Where focus goes on close if the opener no longer exists. */
   fallbackFocus?: (() => HTMLElement | null | undefined) | undefined;
+  /** An action is running (e.g. saving): the dialog cannot be dismissed. */
+  isBusy?: boolean | undefined;
+  /**
+   * Whether a click beside the dialog closes it (default true). Turn it off
+   * for forms: a stray click must not discard what was typed.
+   */
+  closeOnOutsideClick?: boolean | undefined;
 };
 
 /**
@@ -44,16 +52,35 @@ export const Dialog = ({
   children,
   footer,
   fallbackFocus,
+  isBusy = false,
+  closeOnOutsideClick = true,
 }: Props) => {
   const { t } = useI18n();
   const returnFocus = useReturnFocus(fallbackFocus);
   return (
-    <DialogRoot open={open} onOpenChange={onOpenChange}>
+    <DialogRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (!isBusy) onOpenChange(next);
+      }}
+    >
       <DialogPortal>
         <_DialogOverlay />
         <_DialogContent
           onOpenAutoFocus={returnFocus.onOpenAutoFocus}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+          onInteractOutside={(event) => {
+            if (!closeOnOutsideClick) event.preventDefault();
+          }}
+          onEscapeKeyDown={(event) => {
+            // An open list in the dialog (Combobox) closes first.
+            if (
+              event.target instanceof Element &&
+              event.target.matches('[role="combobox"][aria-expanded="true"]')
+            ) {
+              event.preventDefault();
+            }
+          }}
           // Without a description, opt out explicitly (avoids a Radix warning).
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
@@ -73,8 +100,11 @@ export const Dialog = ({
           {footer ? <_DialogFooter>{footer}</_DialogFooter> : null}
           {/* Last in DOM order so initial focus lands on the content (e.g. the
               first form field), while it still renders top-right. */}
-          <_DialogCloseButton aria-label={t('common.actions.close')}>
-            <span aria-hidden="true">×</span>
+          <_DialogCloseButton
+            aria-label={t('common.actions.close')}
+            aria-disabled={isBusy || undefined}
+          >
+            <Icon name="close" />
           </_DialogCloseButton>
         </_DialogContent>
       </DialogPortal>

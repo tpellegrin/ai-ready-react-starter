@@ -163,6 +163,21 @@ export const visuallyHidden = css`
   z-index: -9999;
 `;
 
+/** The margins beside a layout's content, from phones to wide screens. */
+export const COLUMN_PADDING = 'clamp(1.5rem, 3vw, 4rem)';
+
+/**
+ * One centered column. A page's content and its fixed footer both use it, so
+ * they line up on every screen.
+ */
+export const layoutColumn = (paddingInline = COLUMN_PADDING) => css`
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(40rem + 2 * ${paddingInline});
+  margin-inline: auto;
+  padding-inline: ${paddingInline};
+`;
+
 /**
  * Visible keyboard focus indicator. Apply inside `&:focus-visible { ... }`.
  * Solid outline (not a blurred shadow) so it stays visible on any surface.
@@ -187,4 +202,80 @@ export const srOnly = css`
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+`;
+
+/**
+ * A checkbox or radio button in the brand's own colors, the same in every
+ * browser: Safari's are grey, hard to see and cut off at other sizes. It
+ * sits in the middle of the first line of the text beside it, whatever type
+ * scale a brand chose. High-contrast modes get the browser's own.
+ */
+export const choiceControl = (mark: 'check' | 'dot') => css`
+  --choice-size: ${({ theme }) => theme.spacers.md};
+
+  appearance: none;
+  flex: 0 0 auto;
+  display: grid;
+  place-content: center;
+  width: var(--choice-size);
+  height: var(--choice-size);
+  margin: calc(
+      (
+          ${({ theme }) =>
+              `${theme.fontSizes.body} * ${theme.lineHeights.body}`} - var(
+              --choice-size
+            )
+        ) /
+        2
+    )
+    0 0;
+  border: 0.0625rem solid ${({ theme }) => theme.colors.border.control};
+  border-radius: ${({ theme }) =>
+    mark === 'dot' ? '50%' : `min(${theme.borderRadii.control}, 25%)`};
+  background-color: ${({ theme }) => theme.colors.action.secondary};
+  color: ${({ theme }) => theme.colors.action.onPrimary};
+  cursor: pointer;
+
+  &::before {
+    width: calc(var(--choice-size) * ${mark === 'dot' ? 0.375 : 0.625});
+    background-color: currentcolor;
+    visibility: hidden;
+    content: '';
+    clip-path: ${mark === 'dot'
+      ? 'circle()'
+      : 'polygon(12% 45%, 0 57%, 38% 92%, 100% 22%, 87% 10%, 37% 67%)'};
+    aspect-ratio: 1;
+  }
+
+  &:checked {
+    background-color: ${({ theme }) => theme.colors.action.primary};
+    border-color: ${({ theme }) => theme.colors.action.primary};
+
+    &::before {
+      visibility: visible;
+    }
+  }
+
+  &[aria-invalid='true'] {
+    border-color: ${({ theme }) => theme.colors.feedback.error.border};
+  }
+
+  &:focus-visible {
+    ${focusRing};
+  }
+
+  &:disabled {
+    color: ${({ theme }) => theme.colors.text.tertiary};
+    background-color: ${({ theme }) => theme.colors.action.disabled};
+    border-color: ${({ theme }) => theme.colors.border.default};
+    cursor: not-allowed;
+  }
+
+  @media (forced-colors: active) {
+    appearance: auto;
+
+    &::before {
+      content: none;
+    }
+  }
 `;

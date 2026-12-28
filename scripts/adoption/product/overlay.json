@@ -1,0 +1,50 @@
+{
+  "generate": [
+    [
+      "feature",
+      "attachments",
+      "--entity",
+      "Attachment",
+      "--pattern",
+      "upload",
+      "--parent",
+      "invoices",
+      "--label",
+      "pt-BR=Anexos",
+      "--label",
+      "es-ES=Adjuntos"
+    ]
+  ],
+  "replace": {
+    "e2e/production/invoices.domain.ts": "3c69252b2d53f8cf377da24790332934b52f90b495cef653bf012431fa80da13",
+    "src/features/invoices/api.ts": "c291fa464f5eec674c64b63597d77f3ca8b42246064595dee23fcda1197e8655",
+    "src/features/invoices/components/InvoiceForm/index.tsx": "9a1dad52c05b6ba967f6b759cbb15a6e6f4b66f9043595f8441172e3848fb95c",
+    "src/features/invoices/components/InvoiceForm/styles.ts": "06411d3f2dcad9189bac027df10c2567da727fd2a06214e0170bec778c0bd5bf",
+    "src/features/invoices/components/InvoiceRecord/InvoiceRecord.test.tsx": "20814afcd19a408fcda30dae474e2c6928d77eb0b3dca4aa0cb8ed12d9521660",
+    "src/features/invoices/components/InvoiceRecord/index.tsx": "c9ff988cb59c82261c67b7e068c105cb546eb2a868e24c8a6b4983e1a4d226b9",
+    "src/features/invoices/components/InvoiceRecord/styles.ts": "43548e30ad65de8692d3ef633d533e564cfd188b56c18bbc24c8ab35589eeb55",
+    "src/features/invoices/components/InvoicesCollection/InvoicesCollection.test.tsx": "8c9a01a64fd89990082089dcee3e85f955eb055f230516678db95eb5a72c53ed",
+    "src/features/invoices/components/InvoicesCollection/index.tsx": "0910c111e0e43fd2b320891f96d9e58d377a3372f1b0773a691a14aed327589d",
+    "src/features/invoices/components/InvoicesCollection/logic.ts": "36c5752d2e690db4bfa319aca7cdeffb2ec3a7dcad93ddce9a3b8a210d18f295",
+    "src/features/invoices/mocks/db.ts": "05613595f9cc6a99815d3fd51e78ac702671ea43cd867c624dd6e6d0ca583b16",
+    "src/features/invoices/mocks/fixtures.ts": "22d2cb2fa24c51e0f098b3955a8fd3a18bbd442cb91669c9ff3edbbd7721cecc",
+    "src/features/invoices/mocks/handlers.ts": "390b444e033237993e3ac119af1dca947ee64c28d254ba8e172c2cf48025d810",
+    "src/features/invoices/model.ts": "e3d9de409c05f07c734cb50dac74d3dfc4cc8ef0cd00f1d68f0e76db808111db",
+    "src/features/invoices/queries.ts": "cabc75616b127ee706021096771075fa8a3b204533c08aeb0f63d167f6afc6ea",
+    "src/views/user/InvoiceDetail/InvoiceDetail.test.tsx": "05a7fae15e3c95340ecb370dfedb86c3f0d1cbded66bf68471228f21a5713907",
+    "src/views/user/InvoiceDetail/index.tsx": "90fdc8efad94eb8b8146919c3e8c40c183e36314187edcaa26cd5f1489280148",
+    "src/views/user/Invoices/Invoices.test.tsx": "468c4f8d6533abbd22911127d18077f555ae6231891a4225f10f6b68119d3dad"
+  },
+  "edit": [
+    {
+      "file": "src/features/invoices/components/InvoiceDialogs/index.tsx",
+      "from": "name: doomed?.name ?? '',",
+      "to": "name: doomed?.number ?? '',"
+    }
+  ],
+  "copyReplace": {
+    "invoices": "sha256:1907ecc73e263240b53a883cca17b8ac211e69aa3e398554dbd00614c4811180",
+    "user.invoices.title": "Invoices",
+    "user.nav.invoices": "Invoices"
+  }
+}

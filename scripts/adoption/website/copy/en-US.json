@@ -1,0 +1,118 @@
+{
+  "public": {
+    "nav": {
+      "label": "Main",
+      "weaving": "How it is woven",
+      "ask": "Ask for a price"
+    },
+    "common": {
+      "askForPrice": "Ask for a price"
+    },
+    "footer": {
+      "place": "{name}, a workshop in Rio de Janeiro"
+    },
+    "home": {
+      "name": "New cane for old chairs",
+      "title": "Sat right through?",
+      "intro": "Keep the chair. We weave old chairs a new cane seat, strand by strand, through the holes of the first one.",
+      "seeHow": "See how it is woven",
+      "kinds": {
+        "title": "Turn the chair over",
+        "intro": "How the old cane was held decides how we put in the new one.",
+        "holes": {
+          "title": "A row of holes",
+          "text": "This seat was woven on the chair, and yours will be, too: six layers by hand, through every hole. It takes about two weeks.",
+          "price": "{price} a hole"
+        },
+        "groove": {
+          "title": "A strip in a groove",
+          "text": "This one was cut from a woven sheet and pressed in. We clean the groove and press in a new sheet, soaked, so that it dries tight. It takes about four days.",
+          "price": "{price} a seat"
+        }
+      },
+      "warnings": {
+        "title": "Three ways to ruin a cane seat",
+        "kneel": {
+          "title": "Kneel on it",
+          "text": "Cane spreads the weight of someone sitting. A knee or a foot goes straight through. Fetch a stool."
+        },
+        "dry": {
+          "title": "Let it dry out",
+          "text": "In full sun or beside a heater, cane turns brittle. Wipe the underside with a damp cloth now and then."
+        },
+        "varnish": {
+          "title": "Varnish it",
+          "text": "Varnish keeps moisture out, and cane needs a little. Leave it bare: it turns golden by itself."
+        }
+      },
+      "closing": {
+        "title": "Count the holes",
+        "text": "Once, all the way round. The seat in the drawing has 48. Your number is most of the price."
+      }
+    },
+    "weaving": {
+      "title": "Six layers, strand by strand",
+      "intro": "Cane is the skin of rattan, a climbing palm, split into long strands and soaked until it bends. They go on in this order.",
+      "steps": {
+        "1": {
+          "title": "Back to front",
+          "text": "One strand from every hole at the back to the one facing it. Still a little loose: the next layers take up the slack."
+        },
+        "2": {
+          "title": "Side to side",
+          "text": "Straight across, on top of the first layer. Nothing is woven yet."
+        },
+        "3": {
+          "title": "Back to front again",
+          "text": "Through the same holes, beside the first strands and above the second layer."
+        },
+        "4": {
+          "title": "Now it is woven",
+          "text": "Side to side, over one strand and under the next. From here on the seat holds itself together."
+        },
+        "5": {
+          "title": "One diagonal",
+          "text": "Under the pairs that run front to back, over the pairs that run across. It takes two corners off every square."
+        },
+        "6": {
+          "title": "The other diagonal",
+          "text": "The opposite way, over and under. The last two corners go, and there are the eight-sided holes everyone knows."
+        }
+      },
+      "closing": {
+        "title": "Then it dries",
+        "text": "A wider strand covers the holes all round. Overnight the cane tightens, and in the morning the seat sounds like a drum."
+      }
+    },
+    "ask": {
+      "title": "What will it cost?",
+      "intro": "Two questions give you a good idea. Then write to us, with a photo of the underside if you can.",
+      "kind": {
+        "legend": "How is the cane held?",
+        "holes": "Through a row of holes",
+        "groove": "By a strip in a groove",
+        "unsure": "I cannot tell"
+      },
+      "holes": {
+        "label": "How many holes?",
+        "hint": "All the way round, each one once.",
+        "odd": "We weave seats with {least} to {most} holes. Count again, or write to us about yours."
+      },
+      "estimate": {
+        "label": "Estimate",
+        "holes": "for weaving it by hand. If the frame needs a repair, we tell you before we start.",
+        "groove": "for a new sheet in the old groove. If the frame needs a repair, we tell you before we start.",
+        "open": "Type the number of holes and you will see it here.",
+        "unsure": "Send us a photo of the underside, and we will tell you."
+      },
+      "write": "Write to us",
+      "writeHint": "Opens your mail program with your answers filled in. The address is {mail}.",
+      "mail": {
+        "subject": "A cane seat for my chair",
+        "greeting": "Hello,",
+        "request": "my chair needs a new cane seat.",
+        "photo": "A photo of the underside is attached."
+      }
+    }
+  }
+}

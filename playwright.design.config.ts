@@ -16,7 +16,7 @@ import { defineConfig, devices } from '@playwright/test';
  *   --update-snapshots (`pnpm design regress --update`); a missing baseline
  *   fails.
  */
-const port = 4177;
+const port = Number(process.env.E2E_PORT_BASE ?? 4173) + 4;
 const outputDir = process.env.DESIGN_OUTPUT_DIR;
 if (!outputDir || !process.env.DESIGN_MANIFEST) {
   throw new Error(

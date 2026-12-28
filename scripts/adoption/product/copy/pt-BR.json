@@ -1,12 +1,80 @@
 {
+  "user": {
+    "invoices": {
+      "title": "Faturas"
+    },
+    "nav": {
+      "invoices": "Faturas"
+    }
+  },
   "invoices": {
-    "form": {
-      "title": "Nova fatura",
+    "title": "Faturas",
+    "fields": {
+      "number": "Fatura",
       "customer": "Cliente",
+      "subject": "Referente a",
+      "issuedOn": "Emissão",
+      "dueOn": "Vencimento",
+      "status": "Situação",
       "amount": "Valor",
-      "submit": "Criar fatura",
-      "submitting": "Criando…",
-      "created": "Fatura criada"
+      "updatedAt": "Última alteração",
+      "actions": "Ações"
+    },
+    "status": {
+      "all": "Todas",
+      "draft": "Rascunho",
+      "sent": "Enviada",
+      "overdue": "Vencida",
+      "paid": "Paga"
+    },
+    "totals": {
+      "outstanding": "Em aberto",
+      "overdue": "Já vencido",
+      "drafts": "Rascunhos a enviar"
+    },
+    "filters": {
+      "search": "Buscar faturas",
+      "clear": "Limpar busca e filtros"
+    },
+    "actions": {
+      "create": "Nova fatura",
+      "edit": "Editar",
+      "editNamed": "Editar {name}",
+      "delete": "Excluir",
+      "deleteNamed": "Excluir {name}"
+    },
+    "list": {
+      "loading": "Carregando faturas…",
+      "total": "{count} no total",
+      "errorTitle": "Não foi possível carregar esta lista",
+      "emptyTitle": "Nenhuma fatura ainda",
+      "emptyDescription": "Crie a primeira como rascunho e envie quando estiver pronta.",
+      "noMatchesTitle": "Nenhuma fatura encontrada",
+      "noMatchesDescription": "Busque por número, cliente ou assunto, ou limpe os filtros para ver todas."
+    },
+    "record": {
+      "title": "Detalhes da fatura",
+      "loading": "Carregando os detalhes…",
+      "errorTitle": "Não foi possível carregar os detalhes",
+      "missingTitle": "Esta fatura não existe",
+      "missingDescription": "Ela pode ter sido um rascunho excluído, ou o link está incompleto."
+    },
+    "form": {
+      "createTitle": "Nova fatura",
+      "editTitle": "Editar fatura"
+    },
+    "errors": {
+      "onHold": "Este cliente está bloqueado. Escolha outro ou peça ao financeiro para liberá-lo.",
+      "beforeIssue": "O vencimento não pode ser anterior à emissão."
+    },
+    "confirmDelete": {
+      "title": "Excluir este rascunho?",
+      "description": "{name} será excluída para todos. O número não será usado de novo."
+    },
+    "feedback": {
+      "created": "Fatura criada",
+      "updated": "Alterações salvas",
+      "deleted": "Fatura excluída"
     }
   }
 }

@@ -1,0 +1,50 @@
+{
+  "title": "__FeatureTitle__",
+  "fields": {
+    "name": "Nome",
+    "status": "Situação",
+    "updatedAt": "Atualizado em",
+    "actions?write": "Ações"
+  },
+  "status": { "all": "Todos", "active": "Ativo", "archived": "Arquivado" },
+  "filters": {
+    "search": "Buscar na lista",
+    "clear": "Limpar busca e filtros"
+  },
+  "actions?write": {
+    "create": "Novo registro",
+    "edit": "Editar",
+    "editNamed": "Editar {name}",
+    "delete?delete": "Excluir",
+    "deleteNamed?delete": "Excluir {name}"
+  },
+  "list": {
+    "loading": "Carregando a lista…",
+    "total": "{count} no total",
+    "errorTitle": "Não foi possível carregar esta lista",
+    "emptyTitle": "Ainda não há registros",
+    "emptyDescription": "Eles aparecerão aqui assim que existirem.",
+    "noMatchesTitle": "Nenhum registro encontrado",
+    "noMatchesDescription": "Tente outra busca ou limpe os filtros para ver todos."
+  },
+  "record": {
+    "title": "Detalhes do registro",
+    "loading": "Carregando os detalhes…",
+    "errorTitle": "Não foi possível carregar os detalhes",
+    "missingTitle": "Este registro não existe",
+    "missingDescription": "Ele pode ter sido excluído, ou o link está incompleto."
+  },
+  "form?write": {
+    "createTitle": "Novo registro",
+    "editTitle": "Editar registro"
+  },
+  "confirmDelete?delete": {
+    "title": "Excluir este registro?",
+    "description": "“{name}” será excluído para todos. Não é possível desfazer."
+  },
+  "feedback?write": {
+    "created": "Registro criado",
+    "updated": "Alterações salvas",
+    "deleted?delete": "Registro excluído"
+  }
+}

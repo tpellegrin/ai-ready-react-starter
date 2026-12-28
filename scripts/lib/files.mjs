@@ -3,6 +3,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** JSON as `unknown`: callers say what they expect. @param {string} text @returns {unknown} */
+export const parseJson = (text) => JSON.parse(text);
+
 /** Generated or installed directories that never hold source. */
 const SKIP_DIRS = new Set([
   '.git',

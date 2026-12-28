@@ -9,7 +9,7 @@ export const CardBase = ({ ref, children, className, elevation }: Props) => (
     elevation={elevation}
     borderRadius="md"
     borderColor="default"
-    backgroundColor="muted"
+    backgroundColor="raised"
     color="primary"
     px="md"
     py="md"

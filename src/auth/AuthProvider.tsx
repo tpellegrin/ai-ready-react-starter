@@ -116,9 +116,12 @@ export type AuthProviderProps = {
    * Called synchronously whenever the signed-in identity changes (sign-in,
    * sign-out, expiry, a different user restored), before the new state
    * renders. The app uses it to cancel and clear user-scoped query caches.
+   * `previous` is null for a guest, and undefined while nobody knew yet who
+   * it was: the first answer about the session names the user, whose cookie
+   * went out with every earlier request already.
    */
   onIdentityChange?:
-    | ((next: User | null, previous: User | null) => void)
+    | ((next: User | null, previous: User | null | undefined) => void)
     | undefined;
   /** Deadline per adapter call (default DEFAULT_OPERATION_TIMEOUT_MS). */
   operationTimeoutMs?: number | undefined;
@@ -161,7 +164,8 @@ export const AuthProvider = ({
     setState(INITIAL_STATE);
   }
 
-  const userRef = useRef<User | null>(null);
+  /** The identity the app acts for; undefined until (or unless) known. */
+  const identityRef = useRef<User | null | undefined>(undefined);
   const statusRef = useRef<AuthStatus>(INITIAL_STATE.status);
   const generationRef = useRef<Generation | null>(null);
   const verificationRef = useRef<Promise<void> | null>(null);
@@ -173,11 +177,11 @@ export const AuthProvider = ({
   }, [operationTimeoutMs, onIdentityChange]);
 
   const update = useCallback((next: SessionState) => {
-    const previous = userRef.current;
+    const previous = identityRef.current;
     if (previous?.id !== next.user?.id) {
       onIdentityChangeRef.current?.(next.user, previous);
     }
-    userRef.current = next.user;
+    identityRef.current = next.status === 'error' ? undefined : next.user;
     statusRef.current = next.status;
     setState(next);
   }, []);

@@ -1,7 +1,12 @@
 import { type Theme } from './types';
 import { foundations } from './foundations';
 
+/**
+ * The neutral starting point. A product's own look goes in `brand.ts`, which
+ * only lists what differs.
+ */
 export const base: Theme = {
+  colorScheme: 'light',
   colors: {
     text: {
       primary: foundations.colors.black,
@@ -11,6 +16,7 @@ export const base: Theme = {
       onDarkSecondary: foundations.colors.gray100,
       emphasis: foundations.colors.orange150,
       accent: foundations.colors.purple200,
+      link: 'inherit',
       disabled: foundations.colors.gray150,
     },
     surface: {
@@ -27,6 +33,7 @@ export const base: Theme = {
     },
     border: {
       default: foundations.colors.blackA10,
+      control: foundations.colors.gray175,
       onDark: foundations.colors.whiteA10,
       focus: foundations.colors.gray250,
       transparent: foundations.colors.transparent,
@@ -34,12 +41,14 @@ export const base: Theme = {
     action: {
       primary: foundations.colors.black,
       primaryHover: foundations.colors.blackA90,
+      onPrimary: foundations.colors.white,
       secondary: foundations.colors.white,
       secondaryHover: foundations.colors.whiteA40,
       tertiary: foundations.colors.transparent,
       tertiaryHover: foundations.colors.whiteA40,
       accent: foundations.colors.purple250,
       accentHover: foundations.colors.purple50,
+      onAccent: foundations.colors.white,
       disabled: foundations.colors.tan150,
     },
     icon: {
@@ -139,20 +148,53 @@ export const base: Theme = {
   },
   fontFamilies: {
     primary: `${foundations.fonts.inter}, sans-serif`,
+    heading: `${foundations.fonts.inter}, sans-serif`,
     accent: `${foundations.fonts.inter}, sans-serif`,
   },
   fontSizes: {
     caption: '0.75rem',
     body: '0.875rem',
+    bodyLarge: '1.125rem',
     headingXLarge: '2.5rem',
     headingLarge: '2rem',
     headingMedium: '1.5rem',
     headingSmall: '1.25rem',
     headingXSmall: '1.125rem',
+    accentXLarge: '4rem',
     accentLarge: '2rem',
     accentMedium: '1.5rem',
     accentSmall: '1.25rem',
     accentXSmall: '0.8125rem',
+  },
+  lineHeights: {
+    caption: 1.4,
+    body: 1.4,
+    bodyLarge: 1.5,
+    headingXLarge: 1.2,
+    headingLarge: 1.2,
+    headingMedium: 1.2,
+    headingSmall: 1.3,
+    headingXSmall: 1.4,
+    accentXLarge: 1.2,
+    accentLarge: 1.2,
+    accentMedium: 1.2,
+    accentSmall: 1.2,
+    accentXSmall: 1.2,
+  },
+  letterSpacings: {
+    caption: 'normal',
+    body: 'normal',
+    bodyLarge: 'normal',
+    headingXLarge: '-0.02em',
+    headingLarge: '-0.02em',
+    headingMedium: '-0.01em',
+    headingSmall: '-0.01em',
+    headingXSmall: '-0.01em',
+    accentXLarge: '-0.01em',
+    accentLarge: '-0.01em',
+    accentMedium: 'normal',
+    accentSmall: 'normal',
+    accentXSmall: 'normal',
   },
   fontWeights: {
     primary: {
@@ -171,6 +213,8 @@ export const base: Theme = {
     md: foundations.radii.md,
     lg: foundations.radii.lg,
     full: foundations.radii.max,
+    button: foundations.radii.max,
+    control: foundations.radii.sm,
   },
   spacers: {
     none: foundations.spacing.none,
@@ -182,6 +226,12 @@ export const base: Theme = {
     lg: foundations.spacing.lg,
     xl: foundations.spacing.xl,
     xxl: foundations.spacing.xxl,
+  },
+  layout: {
+    textWidth: '48rem',
+    wideWidth: '72rem',
+    gutter: 'clamp(1rem, 4vw, 2rem)',
+    sectionGap: 'clamp(3rem, 8vw, 6rem)',
   },
   focus: {
     ringWidth: '0.125rem',

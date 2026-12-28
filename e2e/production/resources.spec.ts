@@ -5,11 +5,11 @@ import {
   expect,
   expectFlowSettled,
   expectNoA11yViolations,
-  fakeSessionApi,
   gotoApp,
-  signInWithForm,
+  openMenu,
   test,
 } from '../fixtures';
+import { fakeSessionApi, signInWithForm } from '../session';
 
 /**
  * The reference feature on a real build against a fake backend: protected
@@ -82,6 +82,7 @@ test('protected deep link → sign in against the API → back to the page; relo
 
   // Signing out on a protected page leads to sign-in for that page (the
   // guest unknown-route policy), and the server session is gone for real.
+  await openMenu(page);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Sign in' }),
@@ -93,27 +94,36 @@ test('protected deep link → sign in against the API → back to the page; relo
   ).toBeVisible();
 });
 
-test('a protected deep link with a query survives sign-in and required onboarding', async ({
-  page,
-}) => {
-  await fakeBackend(page, { needsOnboarding: true });
-  await gotoApp(page, '/resources?status=archived');
+for (const [tab, isOpen] of [
+  ['a new tab', false],
+  ['a tab where the app is open', true],
+] as const) {
+  test(`a protected deep link with a query survives sign-in and required onboarding, in ${tab}`, async ({
+    page,
+  }) => {
+    await fakeBackend(page, { needsOnboarding: true });
+    if (isOpen) {
+      await gotoApp(page, '/');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    }
+    await gotoApp(page, '/resources?status=archived');
 
-  await signInWithForm(page);
-  for (const step of [1, 2]) {
-    await expect(page.getByText(`Step ${step} of 3`)).toBeVisible();
+    await signInWithForm(page);
+    for (const step of [1, 2]) {
+      await expect(page.getByText(`Step ${step} of 3`)).toBeVisible();
+      await expectFlowSettled(page);
+      await page.getByRole('button', { name: 'Continue' }).click();
+    }
+    await expect(page.getByText('Step 3 of 3')).toBeVisible();
     await expectFlowSettled(page);
-    await page.getByRole('button', { name: 'Continue' }).click();
-  }
-  await expect(page.getByText('Step 3 of 3')).toBeVisible();
-  await expectFlowSettled(page);
-  await page.getByRole('button', { name: 'Go to Dashboard' }).click();
+    await page.getByRole('button', { name: 'Go to Dashboard' }).click();
 
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Resources' }),
-  ).toBeVisible();
-  expect(currentAppPath(page)).toBe('/resources?status=archived');
-});
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Resources' }),
+    ).toBeVisible();
+    expect(currentAppPath(page)).toBe('/resources?status=archived');
+  });
+}
 
 test('an expired session on an API request leads to sign-in for the same page', async ({
   page,

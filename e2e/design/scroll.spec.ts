@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { expect, test } from '../fixtures';
+import { expect, test, tooWide } from '../fixtures';
 
 import { captureScroll } from './scroll';
 
@@ -216,4 +216,49 @@ test('an unnamed scroll container is described by its size and place', async ({
     container: 'div (800×536 at y 64)',
     complete: true,
   });
+});
+
+/** A layout like the foundation's: `main` scrolls, and cuts off the sides. */
+const inShell = (content: string) => `
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden }
+    main { height: 100%; overflow: hidden auto }
+    ol { display: grid; grid-template-columns: 6rem 1fr; margin: 0; padding: 0 }
+    li { display: contents }
+    .art { position: relative; height: 40px; overflow: hidden }
+    .art div { position: absolute; left: 90%; width: 400px; height: 40px }
+  </style>
+  <main data-app-scroller="shell">${content}</main>`;
+const LONG = 'W'.repeat(80);
+
+test('content that is too wide is reported, although the layout hides it', async ({
+  page,
+}) => {
+  await page.setContent(inShell(`<ol><li><i>1</i><b>${LONG}</b></li></ol>`));
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBe(0);
+  const wide = await tooWide(page);
+  expect(wide).toHaveLength(1);
+  expect(wide[0]).toMatch(/^\d+ px too wide: <b> "W{40}"$/);
+});
+
+test('a dialog wider than the screen is reported', async ({ page }) => {
+  await page.setContent(
+    `<div role="dialog" style="position: fixed; left: 100px; width: 900px">Edit</div>`,
+  );
+  expect(await tooWide(page)).toEqual(['200 px too wide: <div> "Edit"']);
+});
+
+test('wrapped text, and a drawing cut off on purpose, are not too wide', async ({
+  page,
+}) => {
+  await page.setContent(
+    inShell(`
+      <p style="overflow-wrap: anywhere">${LONG}</p>
+      <div class="art"><div></div></div>`),
+  );
+  expect(await tooWide(page)).toEqual([]);
 });

@@ -23,6 +23,8 @@ ENV.marker
 /dist-*
 /storybook-static
 /reports
+# pnpm adopt's work folder: present only while it runs, or after it was killed
+/.starter-adopt
 
 # Misc
 .DS_Store

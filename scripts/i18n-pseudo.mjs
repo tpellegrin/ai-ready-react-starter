@@ -9,10 +9,15 @@
  * The pseudo locale makes untranslated (hardcoded) copy and truncation easy
  * to spot: text is accented, upper-cased and wrapped in "Ꞩ" markers, while
  * {placeholders} are preserved.
+ *
+ * Writing also drops translated entries from src/i18n/pending.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { parseJson } from './lib/files.mjs';
+import { PENDING_FILE, prunePending, pseudoMessages } from './lib/i18n.mjs';
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -22,61 +27,8 @@ const localesDir = path.join(projectRoot, 'src', 'i18n', 'locales');
 const sourceFile = path.join(localesDir, 'en-US.json');
 const targetFile = path.join(localesDir, 'pseudo.json');
 
-/** @type {Record<string, string>} */
-const ACCENTS = {
-  A: 'Å',
-  B: 'β',
-  C: 'Ĉ',
-  D: 'Đ',
-  E: 'Ę',
-  G: 'Ǥ',
-  H: 'Ħ',
-  I: 'Į',
-  J: 'Ĵ',
-  K: 'Ķ',
-  L: 'Ļ',
-  N: 'Ɲ',
-  O: 'Ø',
-  P: 'Ƥ',
-  R: 'Ř',
-  S: 'Ŝ',
-  T: 'Ŧ',
-  U: 'Ũ',
-  V: 'Ʋ',
-  W: 'Ŵ',
-  Y: 'Ɏ',
-  Z: 'Ž',
-};
-
-/** @param {string} text */
-export const pseudoLocalize = (text) => {
-  const parts = text.split(/(\{\w+\})/);
-  const transformed = parts
-    .map((part) =>
-      /^\{\w+\}$/.test(part)
-        ? part
-        : [...part.toUpperCase()].map((ch) => ACCENTS[ch] ?? ch).join(''),
-    )
-    .join('');
-  return `Ꞩ${transformed}Ꞩ`;
-};
-
-/**
- * @param {unknown} value
- * @returns {unknown}
- */
-const transform = (value) => {
-  if (typeof value === 'string') return pseudoLocalize(value);
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [key, transform(child)]),
-    );
-  }
-  return value;
-};
-
 const expected = `${JSON.stringify(
-  transform(JSON.parse(fs.readFileSync(sourceFile, 'utf8'))),
+  pseudoMessages(JSON.parse(fs.readFileSync(sourceFile, 'utf8'))),
   null,
   2,
 )}\n`;
@@ -95,4 +47,19 @@ if (process.argv.includes('--check')) {
 } else {
   fs.writeFileSync(targetFile, expected);
   console.log(`[i18n-pseudo] Wrote ${path.relative(projectRoot, targetFile)}`);
+
+  const pendingFile = path.join(projectRoot, PENDING_FILE);
+  if (fs.existsSync(pendingFile)) {
+    const ledger = /** @type {import('./lib/i18n.mjs').PendingLedger} */ (
+      parseJson(fs.readFileSync(pendingFile, 'utf8'))
+    );
+    const next = prunePending(ledger, (locale) => {
+      const file = path.join(localesDir, `${locale}.json`);
+      return fs.existsSync(file)
+        ? parseJson(fs.readFileSync(file, 'utf8'))
+        : undefined;
+    });
+    if (!Object.keys(next).length) fs.rmSync(pendingFile);
+    else fs.writeFileSync(pendingFile, `${JSON.stringify(next, null, 2)}\n`);
+  }
 }

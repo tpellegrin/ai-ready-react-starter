@@ -8,8 +8,8 @@ The authentication boundary. The rest of the app uses `useAuth()` only.
 - `AuthProvider.tsx` — session state (`initializing`, `authenticated`,
   `unauthenticated`, `error`): one queue per adapter for every call, each
   with a deadline; late and stale results ignored; recoverable restore
-  errors; `verifySession()` after API 401s; `onIdentityChange` for cache
-  isolation.
+  errors; `verifySession()` after API 401s; `onIdentityChange(next, previous)`
+  for cache isolation (`previous` is `undefined` for the first answer).
 - `messages.ts` — auth errors → i18n keys (`getAuthErrorMessageKey`).
 - `adapters/session.ts` — reference adapter for an HttpOnly cookie session
   (with CSRF token hand-off).

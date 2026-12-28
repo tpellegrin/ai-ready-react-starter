@@ -1,0 +1,10 @@
+{
+  "title": "__FeatureTitle__",
+  "list": {
+    "label": "__FeatureTitle__",
+    "loading": "Carregando a lista…",
+    "errorTitle": "Não foi possível carregar esta lista",
+    "emptyTitle": "Ainda não há nada aqui",
+    "emptyDescription": "Os itens que você adicionar aparecerão aqui."
+  }
+}

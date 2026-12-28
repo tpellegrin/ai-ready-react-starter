@@ -62,21 +62,23 @@ export const _DialogFooter = styled.div`
 
 export const _DialogCloseButton = styled(DialogClose)`
   position: absolute;
-  top: ${({ theme }) => theme.spacers.md};
-  right: ${({ theme }) => theme.spacers.md};
+  top: ${({ theme }) => theme.spacers.sm};
+  right: ${({ theme }) => theme.spacers.sm};
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: ${({ theme }) => theme.spacers.xl};
-  height: ${({ theme }) => theme.spacers.xl};
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: ${({ theme }) => theme.borderRadii.full};
+  border-radius: ${({ theme }) => theme.borderRadii.button};
   background: transparent;
   color: inherit;
-  font-size: ${({ theme }) => theme.fontSizes.headingSmall};
-  line-height: 1;
   cursor: pointer;
+
+  &:hover {
+    background: ${({ theme }) => theme.colors.surface.divider};
+  }
 
   &:focus-visible {
     ${focusRing};

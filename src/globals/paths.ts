@@ -1,6 +1,19 @@
+/** Pages everyone can open, whatever the session (docs/routing.md). */
+export const publicPaths = {
+  // starter:welcome-start
+  // starter:welcome-else
+  // index: '/',
+  // starter:welcome-end
+  // starter:gen public-paths (`pnpm gen view --group public` adds paths above)
+} as const;
+
+// starter:session-start
+/** Pages of signed-out visitors: the way in. */
 export const guestPaths = {
+  // starter:welcome-start
   index: '/',
   welcome: '/welcome',
+  // starter:welcome-end
   signIn: '/sign-in',
   signUp: '/sign-up',
   // starter:demo-start
@@ -10,6 +23,7 @@ export const guestPaths = {
   // starter:gen guest-paths (`pnpm gen view --group guest` adds paths above)
 } as const;
 
+// starter:session-end
 /**
  * Maintainer/AI note:
  * Flow paths live under the "flow" key so that fromPaths.ts helpers
@@ -21,16 +35,24 @@ export const guestPaths = {
  * should experience them.
  */
 export const flowPaths = {
+  // starter:session-start
   onboarding: {
     welcome: '/flow/onboarding/welcome',
     preferences: '/flow/onboarding/preferences',
     complete: '/flow/onboarding/complete',
   },
+  // starter:session-end
   // starter:gen flow-paths (`pnpm gen flow` adds flows above)
 } as const;
 
+// starter:session-start
+/** Pages of signed-in users. */
 export const userPaths = {
+  // starter:welcome-start
   dashboard: '/',
+  // starter:welcome-else
+  // dashboard: '/app',
+  // starter:welcome-end
   // starter:reference-start
   // Resource reference feature. Removed by `pnpm adopt --remove-reference`.
   resources: '/resources',
@@ -38,9 +60,13 @@ export const userPaths = {
   // starter:gen user-paths (`pnpm gen view --group user` adds paths above)
 } as const;
 
+// starter:session-end
 export const paths = {
+  ...publicPaths,
+  // starter:session-start
   ...guestPaths,
-  flow: flowPaths,
   onboarding: flowPaths.onboarding,
   ...userPaths,
+  // starter:session-end
+  flow: flowPaths,
 } as const;

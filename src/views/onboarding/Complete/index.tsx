@@ -4,6 +4,7 @@ import { useFlowNav } from 'hooks/useFlowNav';
 import { useFlowProgressFromPaths } from 'hooks/useFlowProgress';
 import { Button } from 'components/Button';
 import { InlineAlert } from 'components/InlineAlert';
+import { PageTitle } from 'components/PageTitle';
 import { Text } from 'components/Text';
 import { Flex } from 'components/Flex';
 import { LayoutFooter } from 'containers/Layouts/common/LayoutFooter';
@@ -36,6 +37,7 @@ export function Complete() {
       }
     >
       <Flex direction="column" gap="md">
+        <PageTitle>{t('onboarding.complete.title')}</PageTitle>
         <Text as="h1" variant="headingLg">
           {t('onboarding.complete.title')}
         </Text>

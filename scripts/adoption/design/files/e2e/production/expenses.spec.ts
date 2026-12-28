@@ -4,11 +4,12 @@ import {
   currentAppPath,
   expect,
   expectNoA11yViolations,
-  fakeSessionApi,
   gotoApp,
+  openMenu,
   test,
   toast,
 } from '../fixtures';
+import { fakeSessionApi } from '../session';
 
 /**
  * The Expenses page built from the sketches in design/expense-overview, on
@@ -128,15 +129,18 @@ test('the navigation leads to Expenses: loading, then totals and rows', async ({
   const api = await fakeExpensesApi(page, expenses);
   const release = api.holdList();
   await gotoApp(page);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   const link = page
     .getByRole('navigation', { name: 'Main' })
     .getByRole('link', { name: 'Expenses' });
+  await openMenu(page);
   await link.click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Expenses' }),
   ).toBeVisible();
   expect(currentAppPath(page)).toBe('/expenses');
+  await openMenu(page);
   await expect(link).toHaveAttribute('aria-current', 'page');
   await expect(
     page.getByRole('status').filter({ hasText: 'Loading expenses…' }),

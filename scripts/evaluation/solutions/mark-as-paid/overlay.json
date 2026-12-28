@@ -1,0 +1,110 @@
+{
+  "$comment": "A solution of briefs/mark-as-paid.md on top of the invoice product (scripts/adoption/product). Small edits of the feature's own files and one new component; nothing is generated again.",
+  "edit": [
+    {
+      "file": "src/features/invoices/model.ts",
+      "from": "import { requiredValue } from 'forms';\n",
+      "to": "import { requiredValue, toPlainDate } from 'forms';\n"
+    },
+    {
+      "file": "src/features/invoices/model.ts",
+      "from": "/** Once a customer has it, an invoice is corrected, not deleted. */\n",
+      "to": "/** The customer has it and still owes the money. */\nexport const canPay = ({ status }: Pick<Invoice, 'status'>) =>\n  status === 'sent' || status === 'overdue';\n/** Once a customer has it, an invoice is corrected, not deleted. */\n"
+    },
+    {
+      "file": "src/features/invoices/model.ts",
+      "from": "  beforeIssue: 'invoices.errors.beforeIssue',\n",
+      "to": "  beforeIssue: 'invoices.errors.beforeIssue',\n  future: 'invoices.errors.future',\n"
+    },
+    {
+      "file": "src/features/invoices/model.ts",
+      "from": "/** People type euros; the API counts cents. */\n",
+      "to": "export const paymentSchema = z.object({\n  paidOn: z.iso\n    .date('required')\n    .refine((day) => day <= toPlainDate(new Date()), 'future'),\n});\nexport type PaymentInput = z.infer<typeof paymentSchema>;\n\n/** People type euros; the API counts cents. */\n"
+    },
+    {
+      "file": "src/features/invoices/api.ts",
+      "from": "  type InvoiceInput,\n} from './model';\n",
+      "to": "  type InvoiceInput,\n  type PaymentInput,\n} from './model';\n"
+    },
+    {
+      "file": "src/features/invoices/api.ts",
+      "from": "/**\n * A record that is already gone counts as deleted",
+      "to": "export const payInvoice = (id: string, input: PaymentInput) =>\n  apiClient.request({\n    method: 'POST',\n    path: `${recordPath(id)}/payment`,\n    body: input,\n    schema: invoiceSchema,\n  });\n\n/**\n * A record that is already gone counts as deleted"
+    },
+    {
+      "file": "src/features/invoices/queries.ts",
+      "from": "import { keepPreviousData, queryOptions } from '@tanstack/react-query';\n",
+      "to": "import {\n  keepPreviousData,\n  queryOptions,\n  type QueryClient,\n} from '@tanstack/react-query';\n"
+    },
+    {
+      "file": "src/features/invoices/queries.ts",
+      "from": "  fetchInvoicePage,\n  searchCustomers,\n",
+      "to": "  fetchInvoicePage,\n  payInvoice,\n  searchCustomers,\n"
+    },
+    {
+      "file": "src/features/invoices/queries.ts",
+      "from": "import type { InvoiceCriteria, InvoiceInput, InvoicePage } from './model';\n",
+      "to": "import type {\n  Invoice,\n  InvoiceCriteria,\n  InvoiceInput,\n  InvoicePage,\n  PaymentInput,\n} from './model';\n"
+    },
+    {
+      "file": "src/features/invoices/queries.ts",
+      "from": "/**\n * Create (no id) or update.",
+      "to": "/** What the server returned takes the place of the loaded copies. */\nconst showSaved = (queryClient: QueryClient, saved: Invoice) => {\n  queryClient.setQueryData(invoiceKeys.record(saved.id), saved);\n  queryClient.setQueriesData<InvoicePage>(\n    { queryKey: invoiceKeys.lists() },\n    (page) =>\n      page && {\n        ...page,\n        items: page.items.map((item) => (item.id === saved.id ? saved : item)),\n      },\n  );\n};\n\n/**\n * Create (no id) or update."
+    },
+    {
+      "file": "src/features/invoices/queries.ts",
+      "from": "    reconcile: (queryClient, saved) => {\n      queryClient.setQueryData(invoiceKeys.record(saved.id), saved);\n      queryClient.setQueriesData<InvoicePage>(\n        { queryKey: invoiceKeys.lists() },\n        (page) =>\n          page && {\n            ...page,\n            items: page.items.map((item) =>\n              item.id === saved.id ? saved : item,\n            ),\n          },\n      );\n    },\n    refresh: [invoiceKeys.lists()],\n  });\n\nexport const useDeleteInvoice",
+      "to": "    reconcile: showSaved,\n    refresh: [invoiceKeys.lists()],\n  });\n\nexport const usePayInvoice = () =>\n  useConfirmedWrite({\n    mutationFn: ({ id, input }: { id: string; input: PaymentInput }) =>\n      payInvoice(id, input),\n    reconcile: showSaved,\n    refresh: [invoiceKeys.lists()],\n  });\n\nexport const useDeleteInvoice"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceDialogs/index.tsx",
+      "from": "import { InvoiceForm } from '../InvoiceForm';\n",
+      "to": "import { InvoiceForm } from '../InvoiceForm';\nimport { InvoicePayment } from '../InvoicePayment';\n"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceDialogs/index.tsx",
+      "from": "  | { type: 'edit'; record: Invoice };\n",
+      "to": "  | { type: 'edit'; record: Invoice }\n  | { type: 'pay'; record: Invoice };\n"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceDialogs/index.tsx",
+      "from": "  const isFormOpen = action?.type === 'create' || action?.type === 'edit';\n",
+      "to": "  const isFormOpen = action?.type === 'create' || action?.type === 'edit';\n  const settled = action?.type === 'pay' ? action.record : undefined;\n"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceDialogs/index.tsx",
+      "from": "      <ConfirmDialog\n",
+      "to": "      <Dialog\n        open={settled !== undefined}\n        onOpenChange={(open) => {\n          if (!open) onClose();\n        }}\n        title={t('invoices.actions.pay')}\n        isBusy={isSaving}\n        closeOnOutsideClick={false}\n        fallbackFocus={fallbackFocus}\n      >\n        {settled ? (\n          <InvoicePayment\n            record={settled}\n            onCancel={onClose}\n            onSubmittingChange={setIsSaving}\n            onSaved={() => {\n              onClose();\n              showToast({ title: t('invoices.feedback.paid') });\n            }}\n          />\n        ) : null}\n      </Dialog>\n\n      <ConfirmDialog\n"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceRecord/index.tsx",
+      "from": "import { canDelete, canEdit, CURRENCY } from '../../model';\n",
+      "to": "import { canDelete, canEdit, canPay, CURRENCY } from '../../model';\n"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceRecord/index.tsx",
+      "from": "            <>\n              {canEdit(record) ? (\n",
+      "to": "            <>\n              {canPay(record) ? (\n                <Button\n                  isCompact\n                  size=\"small\"\n                  label={t('invoices.actions.pay')}\n                  onClick={() => setAction({ type: 'pay', record })}\n                />\n              ) : null}\n              {canEdit(record) ? (\n"
+    },
+    {
+      "file": "src/features/invoices/components/InvoiceRecord/InvoiceRecord.test.tsx",
+      "from": "['INV-2026-120', 'Sent', ['Edit']],",
+      "to": "['INV-2026-120', 'Sent', ['Mark as paid', 'Edit']],"
+    },
+    {
+      "file": "src/features/invoices/mocks/handlers.ts",
+      "from": "import { canDelete, canEdit, INVOICE_FORM_STATUSES } from '../model';\n",
+      "to": "import {\n  canDelete,\n  canEdit,\n  canPay,\n  INVOICE_FORM_STATUSES,\n  paymentSchema,\n} from '../model';\n"
+    },
+    {
+      "file": "src/features/invoices/mocks/handlers.ts",
+      "from": "  http.delete(`${base}/:id`, async",
+      "to": "  http.post(`${base}/:id/payment`, async ({ request, params }) => {\n    await delay();\n    if (consumeFault('invoices.pay')) return problem(500);\n    const current = invoiceDb.find(String(params.id));\n    if (!current) return problem(404);\n    if (!canPay(current)) return problem(409);\n    const parsed = paymentSchema.safeParse(await request.json());\n    if (!parsed.success) return problem(422, { paidOn: ['future'] });\n    return HttpResponse.json(invoiceDb.pay(current.id));\n  }),\n\n  http.delete(`${base}/:id`, async"
+    },
+    {
+      "file": "src/features/invoices/mocks/db.ts",
+      "from": "  remove(id: string) {\n",
+      "to": "  pay(id: string): Invoice | undefined {\n    rows = rows.map((row) =>\n      row.id === id ? { ...row, status: 'paid', updatedAt: timestamp() } : row,\n    );\n    return invoiceDb.find(id);\n  },\n  remove(id: string) {\n"
+    }
+  ]
+}

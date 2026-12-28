@@ -1,11 +1,19 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
+import { addMessages } from 'i18n';
 import { I18nProvider, useI18n } from 'i18n/provider';
+import { localeOf } from 'test/locales';
 import { renderWithProviders } from 'test/utils';
 
 import { Input } from '../index';
+
+/** A comma for decimals; whether the product offers it does not matter. */
+const PORTUGUESE = localeOf('pt-BR');
+beforeAll(() => {
+  addMessages(PORTUGUESE, {});
+});
 
 const NumericInput = ({
   onValueChange,
@@ -71,7 +79,7 @@ const ChangingFormatField = ({
           onValueChange(next);
         }}
       />
-      <button type="button" onClick={() => setLang('pt-BR')}>
+      <button type="button" onClick={() => setLang(PORTUGUESE)}>
         Portuguese
       </button>
       <button type="button" onClick={() => change({ useGrouping: false })}>
@@ -147,7 +155,7 @@ describe('Input (numeric mode)', () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
     renderWithProviders(
-      <I18nProvider initialLocale="pt-BR">
+      <I18nProvider initialLocale={PORTUGUESE}>
         <NumericInput fractionDigits={2} onValueChange={onValueChange} />
       </I18nProvider>,
     );
@@ -221,7 +229,7 @@ describe('Input (numeric mode)', () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
       renderWithProviders(
-        <I18nProvider initialLocale="pt-BR">
+        <I18nProvider initialLocale={PORTUGUESE}>
           <CurrencyInput onValueChange={onValueChange} />
         </I18nProvider>,
       );
@@ -260,7 +268,12 @@ describe('Input (numeric mode)', () => {
       const { user, input, onValueChange } = await setup('1234.5');
       await user.click(screen.getByRole('button', { name: 'Portuguese' }));
 
-      await user.type(input, '6');
+      // A click puts the caret behind the integer part, a frame later.
+      await user.click(input);
+      await waitFor(() =>
+        expect(input).toHaveProperty('selectionStart', '1.234'.length),
+      );
+      await user.keyboard('{End}6');
 
       expect(input).toHaveValue('1.234,56');
       expect(onValueChange).toHaveBeenLastCalledWith(1234.56);

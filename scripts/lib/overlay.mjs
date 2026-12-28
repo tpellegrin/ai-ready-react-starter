@@ -1,27 +1,30 @@
 // @ts-check
 /**
  * Applies product code on top of generated code in an adopted copy, the way
- * a team continues after `pnpm gen` (used by `pnpm adopt:check --scenario
- * design`). Everything is validated before the first write, and each
+ * a team continues after `pnpm gen` (used by `pnpm adopt:check`, scenarios
+ * `product` and `design`). Everything is validated before the first write, and each
  * assumption about the generated code is checked, so a change to a
  * template or generator fails here, visibly, instead of being overwritten:
  *
  * - `files/` adds new files; a file that already exists must be listed in
  *   `replace` with the sha256 of the generated content it replaces;
  * - `remove` deletes generated files that no longer apply, also only when
- *   their sha256 matches;
+ *   their sha256 matches (`*`: whatever they contain, e.g. a language that
+ *   the product does not speak);
  * - `insert` adds lines above a `starter:gen` marker (generated wiring such
  *   as a feature's exports stays generated);
+ * - `edit` replaces one text that occurs exactly once in a generated file,
+ *   for changes too small to justify a copy of the file;
  * - `copy/<locale>.json` adds translations; a key that exists is refused,
  *   unless `copyReplace` names it with the placeholder text the generator
- *   wrote, which must still be there in every locale;
- * - `lazyModules` are added to LAZY_MODULES.production in
- *   scripts/check-build.mjs (the view generator's next step).
+ *   wrote, which must still be there in en-US (other locales start out
+ *   translated where the templates can). A whole group is replaced the same
+ *   way, named with `sha256:` and the hash of the generated group.
  *
  * Shape of overlay.json:
  *   { generate: string[][], replace: { [path]: sha256 }, remove: { [path]: sha256 },
- *     insert: [{ file, marker, lines }], copyReplace: { [dotted key]: text },
- *     lazyModules: string[] }
+ *     insert: [{ file, marker, lines }], edit: [{ file, from, to }],
+ *     copyReplace: { [dotted key]: text } }
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -35,8 +38,8 @@ import { copyConflicts, listFiles, mergeCopy } from './generator.mjs';
  *   replace?: Record<string, string>,
  *   remove?: Record<string, string>,
  *   insert?: Array<{ file: string, marker: string, lines: string[] }>,
+ *   edit?: Array<{ file: string, from: string, to: string }>,
  *   copyReplace?: Record<string, string>,
- *   lazyModules?: string[],
  * }} Overlay
  */
 
@@ -64,7 +67,7 @@ const deletePath = (object, key) => {
   const parts = key.split('.');
   const last = parts.pop() ?? '';
   const parent = /** @type {Record<string, unknown> | undefined} */ (
-    getPath(object, parts.join('.'))
+    parts.length ? getPath(object, parts.join('.')) : object
   );
   if (parent) delete parent[last];
 };
@@ -88,7 +91,7 @@ export const planOverlay = ({ root, overlayDir, overlay }) => {
   const remove = overlay.remove ?? {};
 
   const changed = (/** @type {string} */ file, /** @type {string} */ hash) =>
-    `${file} is not the generated file this overlay was written against (sha256 ${hash.slice(0, 12)}…, now ${sha256(fs.readFileSync(abs(file))).slice(0, 12)}…). A template or generator changed: compare the overlay's version with the new generated one, then update its hash in overlay.json.`;
+    `${file} is not the generated file this overlay was written against (sha256 ${hash.slice(0, 12)}…, now ${sha256(fs.readFileSync(abs(file)))}). A template or generator changed: compare the overlay's version with the new generated one, then update its hash in overlay.json.`;
 
   for (const file of files) {
     const exists = fs.existsSync(abs(file));
@@ -115,7 +118,7 @@ export const planOverlay = ({ root, overlayDir, overlay }) => {
   for (const [file, hash] of Object.entries(remove)) {
     if (!fs.existsSync(abs(file))) {
       problems.push(`${file} should be removed, but nothing generated it.`);
-    } else if (sha256(fs.readFileSync(abs(file))) !== hash) {
+    } else if (hash !== '*' && sha256(fs.readFileSync(abs(file))) !== hash) {
       problems.push(changed(file, hash));
     }
   }
@@ -137,6 +140,23 @@ export const planOverlay = ({ root, overlayDir, overlay }) => {
     edited.set(file, rows.join('\n'));
   }
 
+  for (const { file, from, to } of overlay.edit ?? []) {
+    const current =
+      edited.get(file) ??
+      (fs.existsSync(abs(file)) ? fs.readFileSync(abs(file), 'utf8') : null);
+    const count = (current?.split(from).length ?? 1) - 1;
+    if (current === null || count !== 1) {
+      problems.push(
+        `${file}: ${JSON.stringify(from)} occurs ${count} times, not once. A template or generator changed: compare, then update "edit" in overlay.json.`,
+      );
+      continue;
+    }
+    edited.set(
+      file,
+      current.replace(from, () => to),
+    );
+  }
+
   const localesDir = abs('src/i18n/locales');
   /** @type {Map<string, Record<string, unknown>>} */
   const locales = new Map();
@@ -153,12 +173,14 @@ export const planOverlay = ({ root, overlayDir, overlay }) => {
         readJson(path.join(copyDir, name))
       );
       for (const [key, expected] of Object.entries(overlay.copyReplace ?? {})) {
-        const current = getPath(locale, key);
-        if (typeof getPath(copy, key) !== 'string') {
+        const isGroup = expected.startsWith('sha256:');
+        const now = getPath(locale, key);
+        const current = isGroup ? `sha256:${sha256(JSON.stringify(now))}` : now;
+        if (typeof getPath(copy, key) !== (isGroup ? 'object' : 'string')) {
           problems.push(
             `copy/${name} replaces "${key}" but gives no new text for it.`,
           );
-        } else if (current !== expected) {
+        } else if (name === 'en-US.json' && current !== expected) {
           problems.push(
             `${name}: "${key}" is ${JSON.stringify(current)}, not the generated placeholder ${JSON.stringify(expected)} the overlay replaces.`,
           );
@@ -183,21 +205,6 @@ export const planOverlay = ({ root, overlayDir, overlay }) => {
     }
   }
 
-  const checkBuild = abs('scripts/check-build.mjs');
-  let lazy = null;
-  if (overlay.lazyModules?.length) {
-    const source = fs.readFileSync(checkBuild, 'utf8');
-    lazy = source.replace(
-      /(const LAZY_MODULES = \{\s*production: \[)/,
-      `$1${overlay.lazyModules.map((m) => `'${m}', `).join('')}`,
-    );
-    if (lazy === source) {
-      problems.push(
-        'scripts/check-build.mjs: LAZY_MODULES.production not found.',
-      );
-    }
-  }
-
   const write = () => {
     for (const file of Object.keys(remove)) fs.rmSync(abs(file));
     for (const file of files) {
@@ -208,13 +215,11 @@ export const planOverlay = ({ root, overlayDir, overlay }) => {
     for (const [file, locale] of locales) {
       fs.writeFileSync(file, `${JSON.stringify(locale, null, 2)}\n`);
     }
-    if (lazy !== null) fs.writeFileSync(checkBuild, lazy);
     return {
       written: [
         ...files,
         ...edited.keys(),
         ...[...locales.keys()].map((file) => path.relative(root, file)),
-        ...(lazy !== null ? ['scripts/check-build.mjs'] : []),
       ],
       removed: Object.keys(remove),
     };

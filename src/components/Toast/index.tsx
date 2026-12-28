@@ -1,90 +1,75 @@
 import {
-  ToastDescription,
-  ToastProvider as RadixToastProvider,
-  ToastTitle,
-} from '@radix-ui/react-toast';
-import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 
-import { Text } from 'components/Text';
-import { useI18n } from 'i18n/provider';
+import { runDetached } from 'utils/async';
 
-import { _ToastClose, _ToastRoot, _ToastText, _ToastViewport } from './styles';
-import type { ToastContextValue, ToastOptions, ToastTone } from './types';
+import type {
+  ActiveToast,
+  ToasterProps,
+  ToastContextValue,
+  ToastOptions,
+} from './types';
 
-const ToastContext = createContext<ToastContextValue | null>(null);
-
-type ActiveToast = {
-  id: number;
-  title: string;
-  description: string | undefined;
-  tone: ToastTone;
+type Toasts = ToastContextValue & {
+  /** Loads what draws the toasts. */
+  prepare: () => void;
 };
+const ToastContext = createContext<Toasts | null>(null);
 
 /**
  * Transient confirmations (e.g. "Saved"). Announced politely (errors
  * assertively) through the Radix live region; F8 focuses the region. Keep
  * important errors inline too: toasts disappear.
+ *
+ * Drawing them takes 12 kB of code that no page needs to start: it loads
+ * with the first component that can show one (useToast).
  */
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
-  const { t } = useI18n();
   const [toasts, setToasts] = useState<ActiveToast[]>([]);
   const nextId = useRef(0);
+  const [Toaster, setToaster] = useState<ComponentType<ToasterProps> | null>(
+    null,
+  );
+
+  const prepare = useCallback(() => {
+    // The browser keeps the module; after a failure this asks again.
+    runDetached(
+      import('./Toaster').then((module) => setToaster(() => module.Toaster)),
+    );
+  }, []);
 
   const showToast = useCallback(
     ({ title, description, tone = 'success' }: ToastOptions) => {
       nextId.current += 1;
       const toast = { id: nextId.current, title, description, tone };
       setToasts((current) => [...current, toast]);
+      prepare();
     },
-    [],
+    [prepare],
   );
 
-  const dismiss = (id: number) =>
-    setToasts((current) => current.filter((toast) => toast.id !== id));
-
-  const value = useMemo(() => ({ showToast }), [showToast]);
+  const value = useMemo(() => ({ showToast, prepare }), [showToast, prepare]);
 
   return (
     <ToastContext.Provider value={value}>
-      <RadixToastProvider
-        duration={5000}
-        label={t('common.notifications.item')}
-      >
-        {children}
-        {toasts.map((toast) => (
-          <_ToastRoot
-            key={toast.id}
-            $tone={toast.tone}
-            type={toast.tone === 'error' ? 'foreground' : 'background'}
-            onOpenChange={(open) => {
-              if (!open) dismiss(toast.id);
-            }}
-          >
-            <_ToastText>
-              <ToastTitle asChild>
-                <Text variant="bodyMdBold">{toast.title}</Text>
-              </ToastTitle>
-              {toast.description ? (
-                <ToastDescription asChild>
-                  <Text>{toast.description}</Text>
-                </ToastDescription>
-              ) : null}
-            </_ToastText>
-            <_ToastClose aria-label={t('common.actions.dismiss')}>
-              <span aria-hidden="true">×</span>
-            </_ToastClose>
-          </_ToastRoot>
-        ))}
-        <_ToastViewport label={t('common.notifications.region')} />
-      </RadixToastProvider>
+      {children}
+      {Toaster ? (
+        <Toaster
+          toasts={toasts}
+          onDismiss={(id) =>
+            setToasts((current) => current.filter((toast) => toast.id !== id))
+          }
+        />
+      ) : null}
     </ToastContext.Provider>
   );
 };
@@ -92,6 +77,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 export const useToast = (): ToastContextValue => {
   const context = useContext(ToastContext);
   if (!context) throw new Error('useToast must be used within ToastProvider');
+  const { prepare } = context;
+  useEffect(prepare, [prepare]);
   return context;
 };
 

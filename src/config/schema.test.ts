@@ -1,4 +1,5 @@
-import { ConfigError, loadAppConfig, parseAppConfig } from './schema';
+import { ConfigError } from './errors';
+import { loadAppConfig, parseAppConfig } from './schema';
 
 const PROD = { isProductionBuild: true };
 const DEV = { isProductionBuild: false };
@@ -23,7 +24,9 @@ describe('parseAppConfig', () => {
       config: {
         appName: 'Product',
         apiBaseUrl: 'https://api.example.com/v1',
+        // starter:session-start
         authProvider: 'session',
+        // starter:session-end
         demoMode: false,
         mocksEnabled: false,
       },
@@ -70,11 +73,22 @@ describe('parseAppConfig', () => {
     });
   });
 
+  // starter:session-start
   it('treats an empty value as missing', () => {
     expect(issuesOf({ ...productionEnv, VITE_API_BASE_URL: '' })).toEqual([
       'VITE_API_BASE_URL is required',
     ]);
   });
+  // starter:session-else
+  // it('needs no API: an absent or empty address is an empty one', () => {
+  //   for (const env of [{}, { VITE_API_BASE_URL: '' }]) {
+  //     expect(parseAppConfig(env, PROD)).toMatchObject({
+  //       ok: true,
+  //       config: { apiBaseUrl: '' },
+  //     });
+  //   }
+  // });
+  // starter:session-end
 
   it.each([
     'api.example.com',
@@ -123,6 +137,7 @@ describe('parseAppConfig', () => {
     expect(issuesOf(env, DEV)).toEqual([]);
   });
 
+  // starter:session-start
   it('rejects unknown auth providers', () => {
     expect(issuesOf({ ...productionEnv, VITE_AUTH_PROVIDER: 'oidc' })).toEqual([
       // starter:demo-start
@@ -132,19 +147,30 @@ describe('parseAppConfig', () => {
       // starter:demo-end
     ]);
   });
+  // starter:session-end
 
   it('reports every problem at once', () => {
     expect(
-      issuesOf({ VITE_DEMO_MODE: 'maybe', VITE_AUTH_PROVIDER: 'x' }),
-    ).toHaveLength(3);
+      issuesOf({ VITE_API_BASE_URL: 'x', VITE_DEMO_MODE: 'maybe' }).length,
+    ).toBeGreaterThan(1);
   });
 });
 
 describe('loadAppConfig', () => {
+  it('returns the configuration the app is built with', () => {
+    expect(loadAppConfig(productionEnv, PROD)).toMatchObject({
+      appName: 'Product',
+      apiBaseUrl: 'https://api.example.com/v1',
+    });
+  });
+
   it('throws a ConfigError with a readable diagnostic', () => {
     let caught: unknown;
     try {
-      loadAppConfig({ VITE_AUTH_PROVIDER: 'session' }, PROD);
+      loadAppConfig(
+        { VITE_AUTH_PROVIDER: 'session', VITE_API_BASE_URL: '//x' },
+        PROD,
+      );
     } catch (error) {
       caught = error;
     }
@@ -152,7 +178,7 @@ describe('loadAppConfig', () => {
     expect((caught as ConfigError).message).toBe(
       [
         'Invalid application configuration:',
-        '  - VITE_API_BASE_URL is required',
+        '  - VITE_API_BASE_URL must be an absolute http(s) URL or a root-relative path such as "/api"',
         'See .env.example and docs/configuration.md.',
       ].join('\n'),
     );

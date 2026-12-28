@@ -1,6 +1,6 @@
 import { styled } from 'styled-components';
 
-import { focusRing } from 'styles/mixins';
+import { choiceControl } from 'styles/mixins';
 import { typography } from 'styles/themes/typography';
 
 export const _RadioGroupRoot = styled.fieldset`
@@ -41,20 +41,7 @@ export const _RadioGroupOptionLabel = styled.label`
 `;
 
 export const _RadioGroupInput = styled.input`
-  flex: 0 0 auto;
-  width: ${({ theme }) => theme.spacers.md};
-  height: ${({ theme }) => theme.spacers.md};
-  margin: ${({ theme }) => theme.spacers.xxxs} 0 0;
-  accent-color: ${({ theme }) => theme.colors.action.primary};
-  cursor: pointer;
-
-  &:focus-visible {
-    ${focusRing};
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-  }
+  ${choiceControl('dot')};
 `;
 
 export const _RadioGroupHint = styled.p<{ $isError?: boolean | undefined }>`

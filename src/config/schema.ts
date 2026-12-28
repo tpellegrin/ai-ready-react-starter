@@ -1,17 +1,21 @@
 import { z } from 'zod';
 
+import { ConfigError } from './errors';
+
 /**
  * Application configuration contract.
  *
- * Pure module: no `import.meta.env`, no DOM. It is imported by the browser
- * runtime (src/config/index.ts) and by vite.config.ts, so the same rules
- * validate at build/dev-server start and at runtime.
+ * Pure module: no `import.meta.env`, no DOM. vite.config.ts imports it and
+ * validates when a build, the dev server or the tests start; the app gets the
+ * result (src/config/index.ts). Application code imports only types from
+ * here, or every visitor would download these rules and Zod with them.
  *
  * All values come from VITE_* variables, which Vite inlines into the public
  * bundle at build time. They are not secrets and not runtime-configurable:
  * changing them requires a rebuild. See docs/configuration.md.
  */
 
+// starter:session-start
 // starter:demo-start
 export const AUTH_PROVIDERS = ['session', 'demo'] as const;
 // starter:demo-else
@@ -19,14 +23,21 @@ export const AUTH_PROVIDERS = ['session', 'demo'] as const;
 // starter:demo-end
 export type AuthProviderName = (typeof AUTH_PROVIDERS)[number];
 
+// starter:session-end
 export type AppConfig = {
   /** Display name (document title, header). */
   appName: string;
   /** API origin or root-relative path, without a trailing slash. */
+  // starter:session-start
+  // starter:session-else
+  // // Empty while nothing uses the API client (vite.config.ts checks that).
+  // starter:session-end
   apiBaseUrl: string;
+  // starter:session-start
   /** Which AuthAdapter the composition root wires. */
   authProvider: AuthProviderName;
-  /** Demo/reference mode: demo auth, DemoHub, public onboarding preview. */
+  // starter:session-end
+  /** Demo or preview build: mocks are allowed in a production build. */
   demoMode: boolean;
   /** Start the MSW browser worker (reference API) before rendering. */
   mocksEnabled: boolean;
@@ -80,11 +91,15 @@ const envSchema = z.object({
     .trim()
     .min(1, 'VITE_APP_NAME must not be empty')
     .default('React Starter'),
+  // starter:session-start
   VITE_API_BASE_URL: apiBaseUrl,
   VITE_AUTH_PROVIDER: z.enum(AUTH_PROVIDERS, {
     error: () =>
       `VITE_AUTH_PROVIDER must be one of: ${AUTH_PROVIDERS.join(', ')}`,
   }),
+  // starter:session-else
+  // VITE_API_BASE_URL: apiBaseUrl.default(''),
+  // starter:session-end
   VITE_DEMO_MODE: flag('VITE_DEMO_MODE'),
   VITE_ENABLE_MOCKS: flag('VITE_ENABLE_MOCKS'),
 });
@@ -117,7 +132,9 @@ export const parseAppConfig = (
   const config: AppConfig = {
     appName: raw.VITE_APP_NAME,
     apiBaseUrl: raw.VITE_API_BASE_URL,
+    // starter:session-start
     authProvider: raw.VITE_AUTH_PROVIDER,
+    // starter:session-end
     demoMode: raw.VITE_DEMO_MODE,
     mocksEnabled: raw.VITE_ENABLE_MOCKS,
   };
@@ -146,23 +163,6 @@ export const parseAppConfig = (
 
   return issues.length ? { ok: false, issues } : { ok: true, config };
 };
-
-export const formatConfigIssues = (issues: readonly string[]): string =>
-  [
-    'Invalid application configuration:',
-    ...issues.map((issue) => `  - ${issue}`),
-    'See .env.example and docs/configuration.md.',
-  ].join('\n');
-
-export class ConfigError extends Error {
-  readonly issues: readonly string[];
-
-  constructor(issues: readonly string[]) {
-    super(formatConfigIssues(issues));
-    this.name = 'ConfigError';
-    this.issues = issues;
-  }
-}
 
 /** Parse or throw a ConfigError with a readable, multi-line message. */
 export const loadAppConfig = (

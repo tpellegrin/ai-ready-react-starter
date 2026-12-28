@@ -10,6 +10,10 @@ import {
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 import { moduleReport } from './scripts/build/module-report.mjs';
+// starter:session-start
+// starter:session-else
+// import { requireApiUrl } from './scripts/build/require-api-url.mjs';
+// starter:session-end
 import { loadAppConfig } from './src/config/schema';
 
 /**
@@ -47,9 +51,9 @@ export const createViteConfig = ({
   mode,
   isPreview,
 }: ConfigEnv): UserConfig => {
-  // Validate VITE_* configuration for the dev server, tests and builds with
-  // the same schema the app uses at runtime. Invalid combinations (e.g. demo
-  // auth in a real production build) fail here with a readable message.
+  // Validate VITE_* configuration for the dev server, tests and builds.
+  // Invalid combinations (e.g. mocks in a real production build) fail here
+  // with a readable message; the app gets the result (src/config/index.ts).
   // `vite preview` only serves an already-validated build.
   const appConfig = isPreview
     ? null
@@ -62,6 +66,10 @@ export const createViteConfig = ({
     tsconfigPaths(),
     moduleReport(),
   ];
+  // starter:session-start
+  // starter:session-else
+  // if (appConfig && !appConfig.apiBaseUrl) plugins.push(requireApiUrl());
+  // starter:session-end
   if (appConfig?.mocksEnabled) {
     // Serves mockServiceWorker.js in dev and emits it into mock-enabled builds
     // only (under the configured base path). Real builds never contain it.
@@ -71,6 +79,9 @@ export const createViteConfig = ({
   return {
     base: resolveBase(process.env),
     plugins,
+    ...(appConfig && {
+      define: { __APP_CONFIG__: JSON.stringify(appConfig) },
+    }),
     build: {
       outDir: 'dist',
       // Size is gated by gzip budgets in `pnpm check:build`, not by Rollup's

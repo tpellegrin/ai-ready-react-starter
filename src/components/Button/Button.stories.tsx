@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 
-import { Button } from './index';
+import { Button, ButtonLink } from './index';
 
 const meta = {
   title: 'Components/Button',
@@ -55,9 +55,38 @@ export const Pending: Story = {
   },
 };
 
+/** Unavailable for now, e.g. "Next" on the last page: keeps its focus. */
+export const Inactive: Story = {
+  args: { 'aria-disabled': true },
+  play: async ({ args, canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Save changes' });
+    await userEvent.click(button);
+    await expect(args.onClick).not.toHaveBeenCalled();
+    button.focus();
+    await expect(button).toHaveFocus();
+  },
+};
+
 export const Disabled: Story = {
   args: { disabled: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button')).toBeDisabled();
+  },
+};
+
+/** The next step is another page: a link, with a button's look. */
+export const AsLink: Story = {
+  render: () => (
+    <ButtonLink
+      to="/sign-in"
+      label="Sign in"
+      isCompact
+      endIcon={<span>→</span>}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const link = canvas.getByRole('link', { name: 'Sign in' });
+    await expect(link).toHaveAttribute('href', '/sign-in');
+    await expect(canvas.queryByRole('button')).toBeNull();
   },
 };

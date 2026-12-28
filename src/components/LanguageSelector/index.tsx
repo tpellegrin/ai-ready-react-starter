@@ -1,27 +1,16 @@
 import { Select } from 'components/Form/Select';
-import type { Locale } from 'i18n';
+import { LANGUAGES, OFFERED_LOCALES } from 'i18n/languages';
 import { useI18n } from 'i18n/provider';
 
 import { _LanguageSelectorRoot } from './styles';
 
-const LANGUAGES: readonly {
-  locale: Locale;
-  labelKey:
-    | 'flow.common.language.en'
-    | 'flow.common.language.pt'
-    | 'flow.common.language.es';
-}[] = [
-  { locale: 'en-US', labelKey: 'flow.common.language.en' },
-  { locale: 'pt-BR', labelKey: 'flow.common.language.pt' },
-  { locale: 'es-ES', labelKey: 'flow.common.language.es' },
-];
-
-const isSupported = (value: string): value is Locale =>
-  LANGUAGES.some(({ locale }) => locale === value);
-
-/** Compact, labelled language switcher (native select: keyboard friendly). */
+/**
+ * Compact, labelled language switcher (native select: keyboard friendly) for
+ * the languages in src/i18n/languages.ts. Nothing when there is only one.
+ */
 export const LanguageSelector = () => {
   const { lang, setLang, t } = useI18n();
+  if (OFFERED_LOCALES.length < 2) return null;
   return (
     <_LanguageSelectorRoot>
       <Select
@@ -29,11 +18,14 @@ export const LanguageSelector = () => {
         aria-label={t('flow.common.language.selectorAria')}
         value={lang}
         onChange={(event) => {
-          if (isSupported(event.target.value)) setLang(event.target.value);
+          const chosen = OFFERED_LOCALES.find(
+            (locale) => locale === event.target.value,
+          );
+          if (chosen) setLang(chosen);
         }}
-        options={LANGUAGES.map(({ locale, labelKey }) => ({
+        options={OFFERED_LOCALES.map((locale) => ({
           value: locale,
-          label: t(labelKey),
+          label: LANGUAGES[locale].name,
         }))}
       />
     </_LanguageSelectorRoot>

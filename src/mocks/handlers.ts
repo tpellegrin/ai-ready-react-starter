@@ -1,7 +1,8 @@
 import type { RequestHandler } from 'msw';
 
+// starter:session-start
 import { sessionHandlers } from './session';
-
+// starter:session-end
 // starter:reference-start
 import { resourceDb, resourceHandlers } from 'features/resources/mocks';
 // starter:reference-end
@@ -13,7 +14,9 @@ import { resourceDb, resourceHandlers } from 'features/resources/mocks';
  * code (src/features/<feature>/mocks) and registers them here.
  */
 export const handlers: RequestHandler[] = [
+  // starter:session-start
   ...sessionHandlers,
+  // starter:session-end
   // starter:reference-start
   ...resourceHandlers,
   // starter:reference-end
@@ -27,4 +30,5 @@ export const resetMockData = () => {
   // starter:reference-start
   resourceDb.reset();
   // starter:reference-end
+  // starter:gen mock-reset
 };

@@ -30,3 +30,10 @@ server errors, focus management and locale-aware messages.
 
 Use `features/resources/components/ResourceForm` as the template. Add new
 codes to `FORM_ERROR_KEYS` with copy in every locale.
+
+## Amendment (2026-12)
+
+- Server errors on fields the form does not have are mentioned above the form
+  (`applyServerErrors`). They used to be dropped when another field was marked.
+- Typing a number keeps separators and caret in the language of the app;
+  what cannot be a number is left as typed and reported, never reinterpreted.

@@ -1,22 +1,22 @@
-# Views Folder
+# Views
 
-## Purpose
+One folder per page, in a folder for who can open it (`docs/routing.md`):
+`public` everyone, whatever the session.
 
-Views compose routes, flows, components, data, and copy into high-level pages. This is where most app-specific features are implemented.
+<!-- starter:session-start -->
 
-## Rules
+`guest` only signed-out visitors, `onboarding` the required first steps, `user`
+signed-in people. `system` holds states of the app that are not pages.
 
-- **State-Based Separation**: Organize views into `guest`, `onboarding`, and `user` subfolders based on the routing model.
-- **Composition**: Compose views using primitives from `src/components/`.
-- **Styles**: Export styled components from a local `styles.ts` using the `_ViewNameElementName` naming convention. For specialized layout behavior (e.g. hero image placement, floating cards), create local styled components here instead of introducing broad global abstractions.
-- **Logic**: For views with meaningful business or control logic (forms, complex state, navigation decisions), colocate that logic in a `logic.ts` hook file.
-- **i18n**: Ensure all text in views is externalized.
+<!-- starter:session-end -->
 
-## Avoid
-
-- **Raw Fetching**: Use React Query and the API layer instead of `fetch` or `axios` directly in views.
-- **Leaking Logic**: If a part of a view is reusable, extract it into a component in `src/components/`.
-
-## Extension guidance
-
-To add a new page, create a folder under the appropriate router type and define its routes in the corresponding `index.tsx` file.
+- Add one with `pnpm gen view <Page> --group …`: it registers the address, the
+  route and the texts.
+- A page composes a layout of its group (`<group>/common`), shared components
+  and features through their public API. It does not fetch.
+- The page owns its address: search, filters and the record's id come from
+  there and are passed to the feature.
+- `styles.ts` holds `_<Page><Part>` elements for the page's own layout;
+  `logic.ts` what is more than rendering.
+- Something a second page needs moves to a feature (product meaning) or to
+  `src/components` (no product words).

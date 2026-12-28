@@ -4,8 +4,13 @@ import type { RouterType, RouteType } from 'globals/types';
 
 export type DataRouter = ReturnType<typeof createHashRouter>;
 
-/** Route groups per app state. Composed in routing/routeTable.ts. */
-export type RouteTable = Record<RouterType, RouteType[]>;
+/**
+ * Route groups per app state, and the public pages everyone can open
+ * whatever that state is. Composed in routing/routeTable.ts.
+ */
+export type RouteTable = Record<RouterType, RouteType[]> & {
+  public?: RouteType[] | undefined;
+};
 
 /**
  * Creates the router for one route group. `initialPath` is the location the

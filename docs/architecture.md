@@ -20,27 +20,38 @@ fail when the architecture is violated ([guardrails](guardrails.md)).
 
 ## Startup and app shell
 
-`src/main.tsx` is the composition root: it loads the validated config,
-starts the MSW worker only in mock-enabled builds, creates the auth adapter
-from `VITE_AUTH_PROVIDER` (`src/containers/composition`) and renders `App`
-with its dependencies as props, inside `StrictMode`. Startup failures render
-a readable message.
+`src/main.tsx` reads the validated config, starts the MSW worker only in
+mock-enabled builds, and renders what `createApp`
+(`src/containers/composition`) builds, inside `StrictMode`. Startup failures
+render a readable message.
 
-`src/containers/App.tsx` composes providers: QueryClient → Theme (global
-styles, fonts) → I18n → Toast → Auth (clears the query cache when the user
-changes; `SessionMonitor` connects API 401s to session checks) → Navigation
-→ ProgressBar → AppRouter. ADRs
+`src/containers/App.tsx` is the shell: `AppProviders` (theme, global styles,
+fonts, language, toasts) around the router. ADRs
 [0001](decisions/0001-app-shell-and-providers.md),
-[0010](decisions/0010-configuration-and-composition-root.md).
+[0010](decisions/0010-configuration-and-composition-root.md),
+[0019](decisions/0019-product-profiles.md).
+
+<!-- starter:session-start -->
+
+With accounts, `createApp` also creates the auth adapter (from
+`VITE_AUTH_PROVIDER`) and the query client, and `App` adds `AuthProvider` (a
+new identity never sees the last one's cache) and `SessionMonitor` (an API 401
+leads to a session check).
+
+<!-- starter:session-end -->
 
 ## Routing
 
-Hash-based data routers, one per session state (guest, onboarding, user),
-derived during render once the session is known. Unknown paths follow a
-per-group policy with a validated `returnTo`; a destination behind required
-onboarding is kept until onboarding completes; lazy routes are code-split
-with reload-on-chunk-error. See [routing.md](routing.md) and
-[flows.md](flows.md) for multi-step flows.
+Hash-based data routers. Pages are grouped by who can open them; public ones
+are independent of any session. Lazy routes are split from the first download
+and offer a reload after a deploy. See [routing.md](routing.md), and
+[flows.md](flows.md) for several steps.
+
+<!-- starter:session-start -->
+
+The other groups (guest, onboarding, user) follow the session: the group is
+derived during render once it is known. Unknown addresses follow a policy per
+group with a validated `returnTo`, which survives required onboarding.
 
 ## Authentication and session
 
@@ -52,12 +63,15 @@ only. Failure policy, deployment (CORS, cookies, CSRF) and adapter
 integration: [session-lifecycle.md](session-lifecycle.md); ADR
 [0003](decisions/0003-auth-adapter-boundary.md).
 
+<!-- starter:session-end -->
+
 ## Data
 
-A thin fetch client (`src/api/http`) with base URL, credentials, timeouts,
-abort, normalized `ApiError`s and a response schema per request; TanStack
-Query for server state with feature-owned keys, bounded retries and cache
-isolation per identity. In development, tests and Storybook, MSW serves the
+A thin fetch client (`src/api/http`) with base URL, timeouts, abort,
+normalized `ApiError`s and a response schema per request; TanStack Query for
+server state with feature-owned keys and bounded retries. `describeQuery` says
+what a screen shows, `useConfirmedWrite` keeps a confirmed write confirmed when
+the reload after it fails. In development, tests and Storybook, MSW serves the
 mock API (`src/mocks` and each feature's `mocks/`). See
 [recipes/data-and-forms.md](recipes/data-and-forms.md) and ADR
 [0011](decisions/0011-http-client-and-server-state.md).
@@ -66,8 +80,10 @@ mock API (`src/mocks` and each feature's `mocks/`). See
 
 Product capabilities live in `src/features/<name>` (model, api, queries,
 components with colocated `logic.ts`, mocks) behind an `index.ts` public API.
-Scaffold one with `pnpm gen feature <name>`
-([recipe](recipes/new-feature.md)).
+Generate one: `--pattern crud` for records
+([collections](recipes/collections.md)), `--pattern upload` for files
+([uploads](recipes/uploads.md)), or a small one to start from
+([new-feature](recipes/new-feature.md)).
 
 <!-- starter:reference-start -->
 
@@ -81,10 +97,11 @@ server validation, delete confirmation, toasts and locale-aware formatting.
 
 Domain-neutral building blocks in `src/components` (Radix for dialogs and
 toasts), React Hook Form + Zod with `Field` composition, styled-components
-with theme tokens (`src/styles/themes`). A component's `index` is its public
-API; internal `_<Component><Part>` elements live in `styles.ts`; rendering in
-`index.tsx`, meaningful logic in `logic.ts`. Find what exists with
-`pnpm catalog`. See [ui/foundation.md](ui/foundation.md).
+with theme tokens (`src/styles/themes`; a product's look is `brand.ts`). A
+component's `index` is its public API; internal `_<Component><Part>` elements
+live in `styles.ts`; rendering in `index.tsx`, meaningful logic in `logic.ts`.
+Find what exists with `pnpm catalog --task "…"`. See
+[ui/foundation.md](ui/foundation.md).
 
 ## Animation
 
@@ -120,17 +137,22 @@ on any host, including sub-paths. Capacitor is optional
 
 ## Where things go
 
-| Change                     | Location                                                           | Command                                    |
-| -------------------------- | ------------------------------------------------------------------ | ------------------------------------------ |
-| Product capability         | `src/features/<name>`                                              | `pnpm gen feature <name>`                  |
-| Page / route               | `src/views/<group>/<Page>` + `src/views/<group>/index.tsx`         | `pnpm gen view <Page> --group user\|guest` |
-| Multi-step flow            | `paths.flow` + `src/views/<group>/<Flow>/<Step>`                   | `pnpm gen flow <id> --group … --steps …`   |
-| Path constant              | `src/globals/paths.ts`                                             | (the generators add them)                  |
-| Reusable neutral component | `src/components/<Name>`                                            | `pnpm catalog`, then `pnpm gen component`  |
-| Shared hook                | `src/hooks/<useName>`                                              |                                            |
-| HTTP/server-state plumbing | `src/api`                                                          |                                            |
-| Auth provider integration  | `src/auth/adapters` + `src/containers/composition`                 |                                            |
-| Config variable            | `src/config/schema.ts` (+ `vite-env.d.ts`, `.env.example`)         |                                            |
-| Mock API for a feature     | `src/features/<name>/mocks`, registered in `src/mocks/handlers.ts` | (`gen feature` registers it)               |
-| Copy                       | `src/i18n/locales/*.json`                                          |                                            |
-| Design tokens              | `src/styles/themes`                                                |                                            |
+| Change                     | Location                                                           | Command                                   |
+| -------------------------- | ------------------------------------------------------------------ | ----------------------------------------- |
+| Product capability         | `src/features/<name>`                                              | `pnpm gen feature <name>`                 |
+| Page / route               | `src/views/<group>/<Page>` + `src/views/<group>/index.tsx`         | `pnpm gen view <Page> --group …`          |
+| Multi-step flow            | `paths.flow` + `src/views/<group>/<Flow>/<Step>`                   | `pnpm gen flow <id> --group … --steps …`  |
+| Path constant              | `src/globals/paths.ts`                                             | (the generators add them)                 |
+| Reusable neutral component | `src/components/<Name>`                                            | `pnpm catalog`, then `pnpm gen component` |
+| Shared hook                | `src/hooks/<useName>`                                              |                                           |
+| HTTP/server-state plumbing | `src/api`                                                          |                                           |
+| Config variable            | `src/config/schema.ts` (+ `vite-env.d.ts`, `.env.example`)         |                                           |
+| Mock API for a feature     | `src/features/<name>/mocks`, registered in `src/mocks/handlers.ts` | (`gen feature` registers it)              |
+| Copy                       | `src/i18n/locales/*.json`                                          |                                           |
+| Brand                      | `src/styles/themes/brand.ts`                                       |                                           |
+
+<!-- starter:session-start -->
+
+An auth provider goes in `src/auth/adapters` and `src/containers/composition`.
+
+<!-- starter:session-end -->

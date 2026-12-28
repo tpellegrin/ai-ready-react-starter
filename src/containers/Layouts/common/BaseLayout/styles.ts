@@ -3,15 +3,12 @@
  *
  * Structure:
  * - _BaseLayoutRoot: page root container (fills viewport height).
- * - _BaseLayoutMain: scrollable area that holds optional header, content, and (non-fixed) footer.
- *   - Applies background color/gradient.
- *   - Adds bottom padding equal to measured fixed footer height + safe-area inset (when applicable).
- * - _BaseLayoutHeader: optional header region (can be sticky within the scroll container).
- * - _BaseLayoutFooter: footer region; when `$fixed` is true it is fixed to the viewport.
- * - _BaseLayoutContent: centered content container with optional max width and paddings.
+ * - _BaseLayoutFrame: rows for the header, the content and a fixed footer, on the background.
+ * - _BaseLayoutHeader: row of the header, which brings its own `<header>`.
+ * - _BaseLayoutContent: the page's `<main>`, which scrolls (with the footer, unless fixed).
+ * - _BaseLayoutFooter: row of a fixed footer, which brings its own `<footer>`.
  *
  * Accessibility & UX:
- * - Sticky header remains within the main landmark (`<main>`), preserving semantics.
  * - Fixed footer respects `env(safe-area-inset-bottom)` for modern phones.
  * - `overscroll-behavior: contain` avoids scroll chaining (nice for nested scroll).
  */
@@ -24,17 +21,21 @@ import {
   prettyScrollbar,
   fillParent,
   hideScrollbarVisual,
+  layoutColumn,
 } from 'styles/mixins';
-
-export const MAX_WIDTH = 640;
 
 export const _BaseLayoutRoot = styled.div`
   display: flex;
   flex-direction: column;
   height: 100dvh;
+
+  @media print {
+    display: block;
+    height: auto;
+  }
 `;
 
-export const _BaseLayoutMain = styled.main<{
+export const _BaseLayoutFrame = styled.div<{
   $backgroundColor?: SpaceColorKeys<'surface'> | undefined;
   $gradient?: keyof Theme['gradients'] | undefined;
 }>`
@@ -46,6 +47,12 @@ export const _BaseLayoutMain = styled.main<{
   scrollbar-gutter: stable;
   min-height: 0;
   overscroll-behavior: contain;
+
+  @media print {
+    display: block;
+    overflow: visible;
+  }
+
   background-color: ${({ theme, $backgroundColor = 'base' }) =>
     getSpaceColor(theme, $backgroundColor, 'surface')};
 
@@ -56,7 +63,7 @@ export const _BaseLayoutMain = styled.main<{
     `}
 `;
 
-export const _BaseLayoutHeader = styled.header<{
+export const _BaseLayoutHeader = styled.div<{
   $sticky?: boolean | undefined;
 }>`
   /* Header sits in the first grid row; the scroller is the center row,
@@ -71,7 +78,7 @@ export const _BaseLayoutHeader = styled.header<{
   transform: translateZ(0);
 `;
 
-export const _BaseLayoutFooter = styled.footer<{
+export const _BaseLayoutFooter = styled.div<{
   $fixed?: boolean | undefined;
 }>`
   /* Footer is the third grid row; always visible, no overlay */
@@ -79,16 +86,17 @@ export const _BaseLayoutFooter = styled.footer<{
   position: static;
   z-index: 10;
   width: 100%;
-  padding-bottom: env(safe-area-inset-bottom, 0);
 
   > .layout-footer-inner {
-    width: 100%;
-    max-width: ${MAX_WIDTH}px;
-    margin-inline: auto;
+    ${layoutColumn()}
+
+    padding-block: ${({ theme }) => theme.spacers.sm}
+      max(${({ theme }) =>
+      theme.spacers.md}, env(safe-area-inset-bottom, 0rem));
   }
 `;
 
-export const _BaseLayoutContent = styled.div`
+export const _BaseLayoutContent = styled.main`
   ${prettyScrollbar()}
 
   /* Center scroller sits in the 2nd grid row */
@@ -104,6 +112,10 @@ export const _BaseLayoutContent = styled.div`
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
+
+  @media print {
+    overflow: visible;
+  }
 
   /* While a route transition is in progress, lock scroll and stabilize scrollbar visuals */
   &[data-transitioning] {

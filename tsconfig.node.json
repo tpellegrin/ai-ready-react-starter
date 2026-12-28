@@ -18,6 +18,9 @@
     ".storybook/main.ts",
     ".storybook/vite.config.ts",
     "scripts/**/*.mjs",
+    // starter:maintenance-start
+    "scripts/evaluation/oracles/*.ts",
+    // starter:maintenance-end
     "e2e/**/*.ts"
   ],
   "exclude": [
