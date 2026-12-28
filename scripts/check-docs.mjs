@@ -12,8 +12,8 @@
  *   adoption.md, which describes what adoption removes) and src/ READMEs.
  * - Every `pnpm <script>` they mention is a package.json script or a pnpm
  *   command.
- * - The `pnpm verify` steps (scripts/lib/verify-steps.mjs) and the CI
- *   workflow run the same scripts.
+ * - The `pnpm verify` steps for this project (scripts/lib/verify-steps.mjs,
+ *   starter or product) and the CI workflow run the same scripts.
  *
  * Limits: it checks references, not whether prose is right; reviewers still
  * read the docs.
@@ -23,9 +23,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { listProjectFiles } from './lib/files.mjs';
-import { steps } from './lib/verify-steps.mjs';
+import { headingAnchors } from './lib/markdown.mjs';
+import { loadProjectOrExit } from './lib/project.mjs';
+import { stepsFor } from './lib/verify-steps.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const project = loadProjectOrExit(root, 'docs:check');
+const steps = stepsFor(project);
+const starterOnly = stepsFor({ mode: 'starter' }).filter(
+  (step) => step.mode === 'starter',
+);
 const files = listProjectFiles(root);
 const markdown = files.filter((file) => file.endsWith('.md'));
 const HISTORY = [/^docs\/decisions\//, /^docs\/migration-notes\.md$/];
@@ -73,37 +80,15 @@ const pkg = /** @type {{ scripts: Record<string, string> }} */ (
   readJson(path.join(root, 'package.json'))
 );
 
-/** GitHub's heading anchors. @param {string} heading */
-const slug = (heading) =>
-  heading
-    .trim()
-    .toLowerCase()
-    .replace(/`/g, '')
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .replace(/\s/g, '-');
-
 /** @type {Map<string, Set<string>>} */
 const anchorCache = new Map();
 /** @param {string} file */
 const anchorsOf = (file) => {
   const cached = anchorCache.get(file);
   if (cached) return cached;
-  /** @type {Set<string>} */
-  const anchors = new Set();
-  /** @type {Map<string, number>} */
-  const counts = new Map();
-  let inFence = false;
-  for (const line of fs
-    .readFileSync(path.join(root, file), 'utf8')
-    .split('\n')) {
-    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
-    const heading = !inFence && /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
-    if (!heading) continue;
-    const base = slug(heading[1] ?? '');
-    const seen = counts.get(base) ?? 0;
-    counts.set(base, seen + 1);
-    anchors.add(seen ? `${base}-${seen}` : base);
-  }
+  const anchors = headingAnchors(
+    fs.readFileSync(path.join(root, file), 'utf8'),
+  );
   anchorCache.set(file, anchors);
   return anchors;
 };
@@ -216,7 +201,9 @@ for (const script of ciScripts) {
     report(
       '.github/workflows/ci.yml',
       1,
-      `CI runs \`pnpm ${script}\`, which pnpm verify (scripts/lib/verify-steps.mjs) does not`,
+      starterOnly.some((step) => step.script === script)
+        ? `CI runs \`pnpm ${script}\`, which checks the starter itself and cannot run in a product: remove that job (docs/adoption.md#taking-updates-from-the-starter)`
+        : `CI runs \`pnpm ${script}\`, which pnpm verify (scripts/lib/verify-steps.mjs) does not`,
     );
   }
 }

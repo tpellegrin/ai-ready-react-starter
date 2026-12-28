@@ -146,7 +146,7 @@ describe('selectAffected', () => {
   });
 
   it('checks the builds, stories and journeys for a font, without Prettier', () => {
-    const font = 'src/assets/fonts/Inter/Inter-Regular.ttf';
+    const font = 'src/assets/fonts/Inter/inter-latin.woff2';
     const selection = selectAffected(changes([['M', font]]), steps, always);
     const byId = Object.fromEntries(selection.selected.map((s) => [s.id, s]));
 
@@ -173,7 +173,7 @@ describe('selectAffected', () => {
   it('formats text next to binary assets, ignoring types Prettier cannot read', () => {
     const selection = selectAffected(
       changes([
-        ['M', 'src/assets/fonts/Inter/Inter-Regular.ttf'],
+        ['M', 'src/assets/fonts/Inter/inter-latin.woff2'],
         ['M', 'src/assets/fonts/Inter/OFL.txt'],
       ]),
       steps,
@@ -189,7 +189,7 @@ describe('selectAffected', () => {
   });
 
   it.each([
-    [[['D', 'src/assets/fonts/Inter/Inter-Medium.ttf']], 'asset'],
+    [[['D', 'src/assets/fonts/Inter/inter-greek.woff2']], 'asset'],
     [[['A', 'src/styles/legacy.css']], 'unknown'],
     [[['A', 'src/features/notes/seed.csv']], 'unknown'],
     [[['A', 'src/assets/video/intro.mov']], 'unknown'],

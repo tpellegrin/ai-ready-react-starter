@@ -9,14 +9,16 @@
  *   pnpm verify --affected [--base origin/main]
  *                                   conservative subset for the current diff
  *                                   (development only; not proof of merge readiness)
- *   options: --only <id> --skip <id> --bail --verbose --json --list
+ *   options: --only <id,…> --skip <id,…> --bail --verbose --json --list
  *
  * Each step's full output goes to reports/verify/<id>.log; the terminal
- * shows one line per step and, for failures, the parsed diagnostics
+ * shows one line per step, plus what a passing step wants people to know
+ * ("note: …") and, for failures, the parsed diagnostics
  * (file:line rule message) or the log tail. reports/verify/report.json
  * always records every step (status, duration, log, diagnostics); --json
  * prints it instead of the summary. Exit code: 0 when every selected step
- * passed, 1 otherwise.
+ * passed, 1 otherwise, 2 when the options are wrong or select nothing. A step
+ * that hangs is stopped and fails.
  *
  * Needs Playwright Chromium and WebKit for the Storybook and e2e steps
  * (`pnpm exec playwright install chromium webkit`) and network access for
@@ -24,25 +26,33 @@
  * none is set: verification checks that a real build works, not where it
  * deploys.
  *
- * Nested runs: `pnpm adopt:check` runs this script inside each adopted copy
- * with STARTER_NESTED_VERIFY=1, which skips `nested: false` steps (the
- * adoption check itself, so verify → adopt:check → verify cannot recurse).
+ * Which steps exist depends on what the project is: the starter also proves
+ * adoption in temporary copies; those copies, like any adopted product, have
+ * no such step, so verification never recurses. A malformed
+ * starter.manifest.json stops the run (exit 2) instead of guessing.
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
 
 import { parseNameStatus, selectAffected } from './lib/affected.mjs';
-import { formatDiagnostic, logTail, parsers } from './lib/diagnostics.mjs';
-import { steps } from './lib/verify-steps.mjs';
+import {
+  formatDiagnostic,
+  logNotes,
+  logTail,
+  parsers,
+} from './lib/diagnostics.mjs';
+import { readOptions } from './lib/options.mjs';
+import { loadProjectOrExit } from './lib/project.mjs';
+import { runStep } from './lib/run-step.mjs';
+import { LIMIT_MINUTES, stepsFor } from './lib/verify-steps.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const reportDir = path.join(root, 'reports/verify');
 const MAX_SHOWN = 15;
 
-const { values } = parseArgs({
+const { values } = readOptions('verify', {
   options: {
     group: { type: 'string' },
     only: { type: 'string', multiple: true, default: [] },
@@ -56,13 +66,29 @@ const { values } = parseArgs({
   },
 });
 
-const known = new Set(steps.map((s) => s.id));
-const unknown = [...values.only, ...values.skip].filter((id) => !known.has(id));
-if (unknown.length) {
-  console.error(
-    `[verify] Unknown step(s): ${unknown.join(', ')}. Run with --list.`,
-  );
+const project = loadProjectOrExit(root, 'verify');
+const steps = stepsFor(project);
+/** Repeated flags and comma-separated lists. @param {string[]} list */
+const ids = (list) =>
+  list.flatMap((value) => value.split(',')).map((id) => id.trim());
+const only = ids(values.only);
+const skip = ids(values.skip);
+/** @param {string} message @returns {never} */
+const usageError = (message) => {
+  console.error(`[verify] ${message}`);
   process.exit(2);
+};
+const known = new Set(steps.map((s) => s.id));
+const unknown = [...only, ...skip].filter((id) => !known.has(id));
+if (unknown.length) {
+  usageError(
+    `Unknown step(s): ${unknown.join(', ')}. This is ${project.mode === 'starter' ? 'the starter' : 'a product'}; run with --list to see its steps.`,
+  );
+}
+/** @type {Set<string>} */
+const groups = new Set(steps.flatMap(({ group }) => group ?? []));
+if (values.group !== undefined && !groups.has(values.group)) {
+  usageError(`Unknown group "${values.group}": ${[...groups].join(', ')}.`);
 }
 if (values.list) {
   for (const step of steps) {
@@ -72,8 +98,6 @@ if (values.list) {
   process.exit(0);
 }
 
-const nested = process.env.STARTER_NESTED_VERIFY === '1';
-
 /** @type {Map<string, { reason: string, argv?: string[] | undefined }>} */
 const selected = new Map();
 /** @type {Map<string, string>} */
@@ -81,16 +105,16 @@ const skipReasons = new Map();
 for (const step of steps) {
   if (values.group && step.group !== values.group) {
     skipReasons.set(step.id, `not in group "${values.group}"`);
-  } else if (values.only.length && !values.only.includes(step.id)) {
+  } else if (only.length && !only.includes(step.id)) {
     skipReasons.set(step.id, 'not selected (--only)');
-  } else if (values.skip.includes(step.id)) {
+  } else if (skip.includes(step.id)) {
     skipReasons.set(step.id, 'skipped (--skip)');
-  } else if (nested && step.nested === false) {
-    skipReasons.set(step.id, 'not run inside an adoption check copy');
   } else {
     selected.set(step.id, { reason: 'selected' });
   }
 }
+// Zero steps would otherwise all have passed.
+if (!selected.size) usageError('These options leave no step to run.');
 
 if (values.affected) {
   /** @param {string[]} args */
@@ -151,37 +175,6 @@ fs.mkdirSync(reportDir, { recursive: true });
 const fill = (value, artifact) => value.split('{artifact}').join(artifact);
 
 /**
- * @param {string[]} argv
- * @param {Record<string, string>} env
- * @param {string} logFile
- * @returns {Promise<number>}
- */
-const run = (argv, env, logFile) =>
-  new Promise((resolve) => {
-    const out = fs.createWriteStream(logFile);
-    const child = spawn(
-      process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
-      argv,
-      {
-        cwd: root,
-        env: { ...process.env, FORCE_COLOR: '0', ...env },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.on('data', (/** @type {Buffer} */ chunk) => {
-        out.write(chunk);
-        if (values.verbose) process.stdout.write(chunk);
-      });
-    }
-    child.on('close', (code) => out.end(() => resolve(code ?? 1)));
-    child.on('error', (error) => {
-      out.end(`\n[verify] Could not start pnpm: ${error.message}\n`);
-      resolve(127);
-    });
-  });
-
-/**
  * @typedef {{
  *   id: string, label: string, command: string,
  *   status: 'passed' | 'failed' | 'skipped', reason?: string,
@@ -231,7 +224,17 @@ for (const step of steps) {
   const logFile = path.join(reportDir, `${step.id}.log`);
   if (human) process.stdout.write(`▶ ${step.label} … `);
   const began = Date.now();
-  const code = await run(argv, env, logFile);
+  const code = await runStep({
+    command: process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm',
+    args: argv,
+    cwd: root,
+    logFile,
+    limitMs: (step.limitMinutes ?? LIMIT_MINUTES) * 60_000,
+    env,
+    ...(values.verbose
+      ? { onOutput: (chunk) => void process.stdout.write(chunk) }
+      : {}),
+  });
   const durationMs = Date.now() - began;
   const status = code === 0 ? 'passed' : 'failed';
   const log = fs.readFileSync(logFile, 'utf8');
@@ -240,6 +243,7 @@ for (const step of steps) {
     status === 'failed' && parse ? parse({ log, root, artifact }) : [];
   const tail =
     status === 'failed' && !diagnostics.length ? logTail(log) : undefined;
+  const notes = logNotes(log);
   results.push({
     id: step.id,
     label: step.label,
@@ -251,6 +255,7 @@ for (const step of steps) {
     durationMs,
     log: rel(logFile),
     diagnostics,
+    ...(notes.length ? { notes } : {}),
     ...(tail ? { tail } : {}),
   });
   if (status === 'failed') failed = true;
@@ -259,6 +264,7 @@ for (const step of steps) {
   const seconds = `${(durationMs / 1000).toFixed(1)}s`;
   if (status === 'passed') {
     console.log(`✓ ${seconds}`);
+    for (const note of notes) console.log(`    note: ${note}`);
     continue;
   }
   console.log(
@@ -280,6 +286,8 @@ for (const step of steps) {
 
 const report = {
   ok: !failed,
+  mode: project.mode,
+  profile: project.profile,
   startedAt: startedAt.toISOString(),
   durationMs: Date.now() - startedAt.getTime(),
   steps: results,
@@ -294,9 +302,9 @@ if (values.json) {
   const skipped = results.filter((r) => r.status === 'skipped');
   const failures = results.filter((r) => r.status === 'failed');
   console.log(
-    `\n[verify] ${failed ? `✗ ${failures.length} failed: ${failures.map((r) => r.id).join(', ')}` : '✓ all passed'} — ${ran.length} ran in ${(report.durationMs / 1000).toFixed(1)}s, ${skipped.length} skipped. Report: ${rel(reportFile)}`,
+    `\n[verify] ${failed ? `✗ ${failures.length} failed: ${failures.map((r) => r.id).join(', ')}` : ran.length ? '✓ all passed' : 'nothing to check'} — ${ran.length} ran in ${(report.durationMs / 1000).toFixed(1)}s, ${skipped.length} skipped. Report: ${rel(reportFile)}`,
   );
-  if (skipped.length && (values.affected || values.only.length || nested)) {
+  if (skipped.length && (values.affected || only.length || skip.length)) {
     for (const r of skipped) console.log(`    - ${r.id}: ${r.reason ?? ''}`);
   }
 }

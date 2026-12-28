@@ -9,12 +9,16 @@
  *   stay the single definition of each check.
  * - `group: 'validate'` steps are the fast set (`pnpm validate`).
  * - `needs` skips a step when a step it depends on failed.
- * - `nested: false` steps are skipped when the adoption check runs verify
- *   inside an adopted copy (STARTER_NESTED_VERIFY=1): the adoption check
- *   itself (never verify → adopt:check → verify) and the audit (adoption
- *   does not change dependencies).
+ * - `mode: 'starter'` steps check the starter itself (what adoption removes,
+ *   and the adopted copies). They do not exist for a product: which one this
+ *   is comes from starter.manifest.json (scripts/lib/project.mjs).
  * - `{artifact}` in args/env is replaced by reports/verify/<artifact>.
+ * - `limitMinutes`: a step that has not finished by then hangs. It is
+ *   stopped and fails (scripts/lib/run-step.mjs).
  */
+
+/** Several times what the slowest step takes on a slow machine. */
+export const LIMIT_MINUTES = 15;
 
 /**
  * @typedef {{
@@ -27,7 +31,8 @@
  *   parser?: string,
  *   group?: 'validate',
  *   needs?: string[],
- *   nested?: false,
+ *   mode?: 'starter',
+ *   limitMinutes?: number,
  * }} Step
  */
 
@@ -43,7 +48,7 @@ const vitestJson = (artifact) => ({
 });
 
 /** @type {Step[]} */
-export const steps = [
+const steps = [
   {
     id: 'format',
     label: 'format',
@@ -106,6 +111,15 @@ export const steps = [
     group: 'validate',
   },
   {
+    id: 'baseline',
+    label: 'ownership baseline (starter.baseline.json)',
+    script: 'adopt:baseline',
+    args: ['--check'],
+    parser: 'markedLines',
+    group: 'validate',
+    mode: 'starter',
+  },
+  {
     id: 'tooling',
     label: 'tooling tests',
     script: 'test:tooling',
@@ -124,7 +138,6 @@ export const steps = [
     label: 'production dependency audit',
     script: 'audit',
     args: ['--prod', '--audit-level=high'],
-    nested: false,
   },
   {
     id: 'coverage',
@@ -136,10 +149,12 @@ export const steps = [
     id: 'build',
     label: 'production build',
     script: 'build',
+    // starter:session-start
     env: {
       VITE_API_BASE_URL:
         process.env.VITE_API_BASE_URL ?? 'https://api.example.test',
     },
+    // starter:session-end
   },
   {
     id: 'check-build',
@@ -198,6 +213,15 @@ export const steps = [
     label: 'adoption check',
     script: 'adopt:check',
     parser: 'markedLines',
-    nested: false,
+    mode: 'starter',
+    // Every scenario runs a whole `pnpm verify`, whose steps have limits.
+    limitMinutes: 240,
   },
 ];
+
+/**
+ * The steps that apply to a project.
+ * @param {{ mode: 'starter' | 'product' }} project
+ */
+export const stepsFor = ({ mode }) =>
+  steps.filter((step) => !step.mode || step.mode === mode);

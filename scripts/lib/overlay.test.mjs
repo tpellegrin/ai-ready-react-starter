@@ -40,8 +40,6 @@ const setup = (overlayFiles = {}) => {
     'src/i18n/locales/en-US.json': JSON.stringify({
       notes: { title: 'Notes', intro: 'What people can do on the notes page.' },
     }),
-    'scripts/check-build.mjs':
-      "const LAZY_MODULES = {\n  production: [\n    'a',\n  ],\n};\n",
   });
   write(path.join(overlayDir, 'files'), overlayFiles);
   write(path.join(overlayDir, 'copy'), {
@@ -68,11 +66,10 @@ const overlay = {
     },
   ],
   copyReplace: { 'notes.intro': 'What people can do on the notes page.' },
-  lazyModules: ['src/views/user/Notes/index.tsx'],
 };
 
 describe('planOverlay', () => {
-  it('replaces checked generated files, inserts at markers, merges copy and keeps pages lazy', () => {
+  it('replaces checked generated files, inserts at markers and merges copy', () => {
     const { root, overlayDir, read } = setup({
       [panel]: 'export const Panel = () => <ul />;\n',
       'src/features/notes/model.ts': 'export const parseNote = () => 1;\n',
@@ -95,9 +92,6 @@ describe('planOverlay', () => {
         empty: 'No notes yet',
       },
     });
-    expect(read('scripts/check-build.mjs')).toContain(
-      "production: ['src/views/user/Notes/index.tsx', ",
-    );
   });
 
   it('fails visibly when a generated file changed, and writes nothing', () => {
@@ -148,5 +142,50 @@ describe('planOverlay', () => {
       'src/features/notes/components/Panel/logic.test.ts should be removed, but nothing generated it.',
       'src/features/notes/index.ts: marker "starter:gen exports" not found.',
     ]);
+  });
+
+  it('edits a text that is there exactly once, and refuses any other', () => {
+    const { root, overlayDir, read } = setup();
+    const index = 'src/features/notes/index.ts';
+    const edit = (/** @type {string} */ from) =>
+      planOverlay({
+        root,
+        overlayDir,
+        overlay: {
+          edit: [{ file: index, from, to: 'NotesPanel' }],
+          copyReplace: overlay.copyReplace,
+        },
+      });
+    expect(edit('Nothing').problems.join()).toMatch('occurs 0 times');
+    // `Panel` is both the export and its folder.
+    expect(edit('Panel').problems.join()).toMatch('occurs 2 times');
+    const plan = edit('{ Panel }');
+    expect(plan.problems).toEqual([]);
+    plan.write?.();
+    expect(read(index)).toMatch('export NotesPanel from');
+  });
+
+  it('replaces a whole group of copy it knows by its hash', () => {
+    const { root, overlayDir, read } = setup();
+    const group = {
+      title: 'Notes',
+      intro: 'What people can do on the notes page.',
+    };
+    const plan = (/** @type {unknown} */ generated) =>
+      planOverlay({
+        root,
+        overlayDir,
+        overlay: {
+          copyReplace: { notes: `sha256:${sha256(JSON.stringify(generated))}` },
+        },
+      });
+    expect(plan({ title: 'Other' }).problems.join()).toMatch('en-US.json');
+    const { problems, write } = plan(group);
+    expect(problems).toEqual([]);
+    write?.();
+    // `title` went with the group.
+    expect(JSON.parse(read('src/i18n/locales/en-US.json'))).toEqual({
+      notes: { intro: 'Write things down.', empty: 'No notes yet' },
+    });
   });
 });

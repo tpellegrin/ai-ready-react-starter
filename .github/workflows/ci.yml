@@ -54,10 +54,12 @@ jobs:
     name: Build and inspect artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # starter:session-start
     env:
       # CI only verifies that a real build succeeds and passes its budgets.
       # Deployments provide their own API URL (see docs/configuration.md).
       VITE_API_BASE_URL: https://api.example.test
+    # starter:session-end
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -127,26 +129,29 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm gen:check
 
+  # starter:maintenance-start
   adoption:
-    # Each scenario adopts a temporary copy and runs that project's own
-    # pnpm verify (minus the adoption check, so verification never recurses).
+    # Only the starter has this job: each scenario adopts a temporary copy
+    # and runs that product's ordinary pnpm verify.
     name: Adoption check (${{ matrix.scenario }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        scenario: [demo, reference, all, product, design]
+        scenario:
+          [lifecycle, demo, reference, all, product, public, mixed, design]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
       - run: pnpm adopt:check --scenario ${{ matrix.scenario }}
-      - name: Upload design evidence
-        if: ${{ !cancelled() && matrix.scenario == 'design' }}
+      - name: Upload what the products look like
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: design-evidence
-          path: reports/adoption/design/
+          name: adoption-${{ matrix.scenario }}
+          path: reports/adoption/${{ matrix.scenario }}/
           if-no-files-found: ignore
           retention-days: 7
+  # starter:maintenance-end
