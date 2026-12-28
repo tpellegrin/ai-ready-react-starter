@@ -6,7 +6,12 @@
  * - Every locale in src/i18n/locales (pseudo included) has exactly the keys
  *   of the source locale (en-US), and every message the same `{placeholder}`
  *   names (rules in scripts/lib/i18n.mjs).
+ * - src/i18n/languages.ts and the files in src/i18n/locales name the same
+ *   languages.
  * - Every literal key used as `t('some.key')` in src/ exists in en-US.
+ * - Texts the generators left in English (src/i18n/pending.json) are
+ *   reported as a note, so work can go on; `pnpm i18n:release` fails until
+ *   each one is translated or confirmed.
  *
  * Limits: keys built at runtime (`t(\`a.${b}\`)`) cannot be checked here;
  * `t()` only accepts `I18nKey`, so TypeScript rejects unknown keys and
@@ -17,7 +22,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { findLocaleProblems } from './lib/i18n.mjs';
+import { parseJson } from './lib/files.mjs';
+import {
+  findLanguageProblems,
+  findLocaleProblems,
+  LANGUAGES_FILE,
+  offeredLocales,
+  pendingTranslations,
+  PENDING_FILE,
+} from './lib/i18n.mjs';
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -27,8 +40,8 @@ const srcDir = path.join(projectRoot, 'src');
 const localesDir = path.join(srcDir, 'i18n', 'locales');
 const SOURCE_LOCALE = 'en-US';
 
-/** @param {string} file @returns {unknown} */
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+/** @param {string} file */
+const readJson = (file) => parseJson(fs.readFileSync(file, 'utf8'));
 
 /**
  * @param {unknown} value
@@ -67,6 +80,13 @@ const main = () => {
   const source = load(`${SOURCE_LOCALE}.json`);
   const sourceKeys = new Set(flattenKeys(source.messages));
   errors.push(
+    ...findLanguageProblems({
+      offered: offeredLocales(
+        fs.readFileSync(path.join(projectRoot, LANGUAGES_FILE), 'utf8'),
+      ),
+      files: localeFiles.map((file) => path.basename(file, '.json')),
+      source: SOURCE_LOCALE,
+    }),
     ...findLocaleProblems(
       source,
       localeFiles.filter((file) => file !== `${SOURCE_LOCALE}.json`).map(load),
@@ -89,9 +109,39 @@ const main = () => {
     );
   }
 
+  const pendingFile = path.join(projectRoot, PENDING_FILE);
+  const pending = pendingTranslations(
+    fs.existsSync(pendingFile)
+      ? /** @type {import('./lib/i18n.mjs').PendingLedger} */ (
+          readJson(pendingFile)
+        )
+      : {},
+    (locale) => {
+      const file = path.join(localesDir, `${locale}.json`);
+      return fs.existsSync(file) ? readJson(file) : undefined;
+    },
+  );
+  if (pending.length && process.argv.includes('--release')) {
+    errors.push(
+      ...pending.map(
+        ({ locale, key, text }) =>
+          `${locale} › ${key}: still the English ${JSON.stringify(text)}. Translate it in src/i18n/locales/${locale}.json or, if the word is the same in that language, delete its entry in ${PENDING_FILE}`,
+      ),
+    );
+  }
+
   if (errors.length) {
     for (const error of errors) console.error(`[i18n-check] ${error}`);
     process.exit(1);
+  }
+  if (pending.length) {
+    const shown = pending
+      .slice(0, 3)
+      .map(({ locale, key }) => `${locale} ${key}`)
+      .join(', ');
+    console.log(
+      `[i18n-check] note: ${pending.length} generated ${pending.length === 1 ? 'text is' : 'texts are'} still in English (${shown}${pending.length > 3 ? ', …' : ''}). Translate before shipping: pnpm i18n:release lists them`,
+    );
   }
   console.log(
     `[i18n-check] OK (${localeFiles.length} locales, ${sourceKeys.size} keys)`,
