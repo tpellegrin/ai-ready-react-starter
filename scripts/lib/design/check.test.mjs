@@ -1,7 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { checkTask, listTasks, moduleBindings } from './check.mjs';
-import { lineOf } from './plan.mjs';
+import { BRIEF_QUESTIONS, lineOf } from './plan.mjs';
 import {
   DESKTOP,
   completePlan,
@@ -274,6 +277,7 @@ describe('pnpm design check', () => {
         'interactions.0.region': 'toolbar',
         'captures.0.state': 'error',
         'captures.0.compare': 'tablet',
+        'captures.0.hidden': ['sidebar'],
         'deviations.0.reference': 'figma',
         'review.rounds': [
           {
@@ -297,6 +301,7 @@ describe('pnpm design check', () => {
           'Screen "notes" has no state "empty".',
           'Screen "notes" has no region "toolbar".',
           'Screen "notes" has no state "error".',
+          'Screen "notes" has no region "sidebar".',
           'Reference "tablet" is not defined.',
           'Reference "figma" is not defined.',
           'Capture "mobile-content" is not defined.',
@@ -583,6 +588,73 @@ describe('pnpm design check', () => {
       ]);
     });
 
+    it('takes parameterized routes, and wants an address to capture', () => {
+      const route = { path: '/notes/:id', group: 'user', status: 'new' };
+      const noAddress = check({
+        'screens.0.route': route,
+        'captures.0.path': undefined,
+      });
+      expect(noAddress.errors).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(
+            /\/notes\/:id has parameters: name the address to capture.*"path": "\/notes\/1"/,
+          ),
+        ]),
+      );
+      const addresses = Object.fromEntries(
+        plan.captures.map((_, index) => [
+          `captures.${index}.path`,
+          '/notes/42',
+        ]),
+      );
+      const complete = check({ 'screens.0.route': route, ...addresses });
+      expect(complete.errors).toEqual([]);
+      expect(complete.warnings).toEqual([]);
+
+      expect(
+        check({
+          'screens.0.route': route,
+          ...addresses,
+          'captures.0.path': '/notes',
+        }).warnings,
+      ).toEqual(["/notes is not an address of the screen's route /notes/:id."]);
+    });
+
+    it('sees that a path is taken whatever its parameter is called', () => {
+      const paths = (/** @type {{ root: string }} */ { root }) =>
+        fs.appendFileSync(
+          path.join(root, 'src/globals/paths.ts'),
+          "\nexport const extraPaths = { note: '/notes/:noteId' } as const;\n",
+        );
+      expect(
+        check(
+          {
+            'screens.0.route': {
+              path: '/notes/:id',
+              group: 'user',
+              status: 'new',
+            },
+          },
+          paths,
+        ).errors,
+      ).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/\/notes\/:id is already declared/),
+        ]),
+      );
+    });
+
+    it.each(['/Notes', '/notes/', '/:slug', '/notes/:id/:id'])(
+      'refuses the path %s',
+      (route) => {
+        expect(check({ 'screens.0.route.path': route }).errors).toEqual(
+          expect.arrayContaining([
+            expect.stringMatching(/a route path such as/),
+          ]),
+        );
+      },
+    );
+
     it('refuses a page name the route file already binds, even to an unrelated import', () => {
       expect(
         check({
@@ -602,6 +674,50 @@ describe('pnpm design check', () => {
         expect.stringMatching(
           /Text is a public building block \('components\/Text'\) that pages import/,
         ),
+      ]);
+    });
+  });
+
+  describe('a page designed from words', () => {
+    const answers = Object.fromEntries(
+      Object.keys(BRIEF_QUESTIONS).map((key) => [key, `About ${key}.`]),
+    );
+
+    it('is not ready before every question is answered', () => {
+      const { result, open } = check({
+        brief: { ...answers, audience: null, motion: null },
+      });
+      expect(result).toMatchObject({ ok: true, ready: false });
+      expect(open).toEqual([BRIEF_QUESTIONS.audience, BRIEF_QUESTIONS.motion]);
+      expect(check({ brief: answers }).result.ready).toBe(true);
+    });
+
+    it('knows its questions, and only those', () => {
+      const { errors } = check({ brief: { ...answers, vibe: 'premium' } });
+      expect(errors.join()).toMatch(/Unrecognized key: "vibe"/);
+    });
+  });
+
+  describe('who can open a page', () => {
+    it('takes public pages with any session', () => {
+      const { result, warnings } = check(
+        {
+          'screens.0.route.group': 'public',
+          'captures.0.session': 'signed-in',
+        },
+        ({ write }) =>
+          write(
+            'src/views/public/index.tsx',
+            'export const PublicRoutes = [];\n',
+          ),
+      );
+      expect(result.ok).toBe(true);
+      expect(warnings).toEqual([]);
+    });
+
+    it('refuses groups this product does not have', () => {
+      expect(check({ 'screens.0.route.group': 'public' }).errors).toEqual([
+        'This product has no public pages (src/views/public). Pages everyone can open are "public".',
       ]);
     });
   });

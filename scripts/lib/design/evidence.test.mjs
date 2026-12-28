@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { classifyRegression, runScenarios } from './capture.mjs';
-import { compareGeometry, sides } from './geometry.mjs';
+import { compareGeometry, foundOf, sides } from './geometry.mjs';
 import { parsePlan } from './plan.mjs';
 import {
   escapeHtml,
@@ -158,6 +158,35 @@ describe('region geometry', () => {
     expect(geometry.regions.find((r) => r.id === 'summary')?.sizeDiffers).toBe(
       true,
     );
+  });
+
+  it('checks what the plan says a capture hides, in both directions', () => {
+    const frames = {
+      referenceFrame: { width: 400, height: 300 },
+      renderFrame: { width: 390, height: 844 },
+    };
+    const [links, list] = [
+      ['links', [20, 10, 200, 20], null],
+      ['list', [20, 100, 360, 180], [16, 300, 358, 400]],
+    ];
+    const folded = regions(/** @type {never} */ ([links, list])).map(
+      (region) => ({ ...region, hidden: region.id === 'links' }),
+    );
+    const phone = compareGeometry({ regions: folded, ...frames });
+    expect(phone.failures).toEqual([]);
+    expect(phone.regions.map((r) => r.status)).toEqual([
+      'hidden as planned',
+      'found',
+    ]);
+    expect(foundOf(phone.regions)).toBe('1/1');
+
+    const shown = compareGeometry({
+      regions: folded.map((region) => ({ ...region, hidden: true })),
+      ...frames,
+    });
+    expect(shown.failures).toEqual([
+      'region "list" (list) is on screen, but the plan says this capture hides it',
+    ]);
   });
 });
 
@@ -390,6 +419,63 @@ describe('capture runs', () => {
       ]),
     );
     expect(playwright).not.toContain('--update-snapshots=all');
+  });
+
+  it('looks for what the plan names in the language of the capture', () => {
+    /** @type {Manifest['scenarios']} */
+    const scenarios = [];
+    const heading = { role: 'heading', level: 1, name: 'Notes' };
+    const [capture] = completePlan().captures;
+    const { run, project } = setup(
+      (scenario) => {
+        scenarios.push(scenario);
+        return captured;
+      },
+      {
+        raw: withChanges(completePlan(), {
+          captures: [
+            capture,
+            {
+              ...capture,
+              id: 'desktop-pt',
+              locale: 'pt-BR',
+              steps: [
+                { action: 'click', target: { text: 'Open' } },
+                { action: 'press', key: 'Tab' },
+              ],
+              // A record's name is the same in every language.
+              ready: [heading, { text: 'Milk' }],
+            },
+          ],
+        }),
+      },
+    );
+    const texts = {
+      'en-US': ['Notes', 'Add note', 'Open', 'Open'],
+      'pt-BR': ['Notas', 'Nova nota', 'Abrir', 'Aberta'],
+    };
+    for (const [locale, [title, add, open, status]] of Object.entries(texts)) {
+      project.write(
+        `src/i18n/locales/${locale}.json`,
+        JSON.stringify({ notes: { title, add, open, status } }),
+      );
+    }
+    expect(run().ok).toBe(true);
+    const [english, portuguese] = scenarios;
+    expect(english?.ready).toEqual([heading]);
+    expect(portuguese).toMatchObject({
+      ready: [{ ...heading, name: 'Notas' }, { text: 'Milk' }],
+      steps: [
+        // One English word, two translations: either is right.
+        { action: 'click', target: { text: ['Abrir', 'Aberta'] } },
+        { action: 'press', key: 'Tab' },
+      ],
+      regions: [
+        { id: 'page', locator: { role: 'main' } },
+        { id: 'actions', locator: { role: 'button', name: 'Nova nota' } },
+        { id: 'list', locator: { role: 'list', name: 'Notas' } },
+      ],
+    });
   });
 
   /**
@@ -713,7 +799,7 @@ describe('capture runs', () => {
     expect(crashed?.error).toMatch(/config\.webServer was not able to start/);
   });
 
-  it('fails missing regions, changed arrangements and accessibility violations', () => {
+  it('fails missing regions, changed arrangements, accessibility violations and cut-off content', () => {
     const { run } = setup(() => ({
       ...captured,
       regions: [
@@ -735,10 +821,12 @@ describe('capture runs', () => {
           targets: ['p'],
         },
       ],
+      tooWide: ['30 px too wide: <li> "Side to side"'],
     }));
     const failures = run().runs[0]?.report.scenarios[0]?.failures ?? [];
     expect(failures).toEqual([
       '1 accessibility violation(s): color-contrast',
+      'wider than the screen, so cut off at the side: 30 px too wide: <li> "Side to side"',
       'region "list" (Notes list) is missing in the render',
     ]);
   });

@@ -165,6 +165,9 @@ export const runDesignProof = ({ projectRoot, workspace, report, name }) => {
     !!planned.write && formatted.every((r) => r.status === 0),
     [...planned.problems, ...formatted.map((r) => r.output)].join('\n'),
   );
+  if (!planned.write) {
+    throw new Error('Without the product code there is nothing to look at.');
+  }
 
   // 3. The plans the agent wrote, against the references init recorded.
   for (const task of tasks) {
@@ -259,7 +262,7 @@ export const runDesignProof = ({ projectRoot, workspace, report, name }) => {
 
   // A console error fails the browser test in teardown, after the scenario
   // recorded its result: the capture must still fail, keeping the screenshot.
-  const view = ws('src/views/guest/Pricing/index.tsx');
+  const view = ws('src/views/public/Pricing/index.tsx');
   const source = fs.readFileSync(view, 'utf8');
   const anchor = 'export function Pricing() {';
   fs.writeFileSync(
@@ -379,7 +382,7 @@ export const runDesignProof = ({ projectRoot, workspace, report, name }) => {
     {
       ...pricingCapture,
       id: 'tall',
-      viewport: { width: 390, height: 1700 },
+      viewport: { width: 390, height: 1800 },
       deviceScaleFactor: 1,
       mobile: true,
       extent: 'scroll',

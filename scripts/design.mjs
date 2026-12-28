@@ -6,11 +6,13 @@
  * at the images and writes the plan and the code; these commands prepare,
  * validate, capture and report (docs/recipes/compose-from-images.md).
  *
- *   pnpm design init <task> [image…] [--title <text>]
+ *   pnpm design init <task> [image…] [--title <text>] [--brief <request>]
  *       Copies PNG/JPEG references into design/<task>/references/ (never
  *       overwriting) and writes a plan skeleton with their facts (format,
  *       pixel size, sha256). It does not interpret the images. When the
  *       plan exists it only copies new images and prints their entries.
+ *       --brief starts from words: the plan lists what has to be decided
+ *       (docs/recipes/design-from-brief.md).
  *   pnpm design check [<task>…] [--all] [--ready] [--summary] [--json]
  *       Read-only. Validates plans: schema, references (present, unchanged),
  *       ids and cross-references, component mappings against the public
@@ -33,25 +35,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
 
 import { loadCatalog } from './lib/catalog.mjs';
 import { runScenarios } from './lib/design/capture.mjs';
 import { checkTask, listTasks } from './lib/design/check.mjs';
+import { foundOf } from './lib/design/geometry.mjs';
 import { initTask } from './lib/design/init.mjs';
 import { DESIGN_DIR, taskPaths } from './lib/design/plan.mjs';
 import { planSummary } from './lib/design/report.mjs';
+import { readOptions } from './lib/options.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const usage = `Usage:
-  pnpm design init <task> [image…] [--title <text>]
+  pnpm design init <task> <image…> [--title <text>]
+  pnpm design init <task> --brief <request> [--title <text>]
   pnpm design check [<task>…] [--all] [--ready] [--summary] [--json]
   pnpm design capture <task> [--scenario <id>]… [--label <name>] [--json]
   pnpm design regress [<task>…] [--all] [--update] [--label <name>] [--json]
-Recipe: docs/recipes/compose-from-images.md`;
+Recipes: docs/recipes/compose-from-images.md, docs/recipes/design-from-brief.md`;
 
-const { values, positionals } = parseArgs({
+const { values, positionals } = readOptions('design', {
   allowPositionals: true,
   options: {
     all: { type: 'boolean', default: false },
@@ -60,6 +64,7 @@ const { values, positionals } = parseArgs({
     json: { type: 'boolean', default: false },
     update: { type: 'boolean', default: false },
     title: { type: 'string' },
+    brief: { type: 'string' },
     label: { type: 'string' },
     scenario: { type: 'string', multiple: true, default: [] },
     help: { type: 'boolean', default: false },
@@ -84,7 +89,7 @@ const catalog = () => (catalogEntries ??= loadCatalog(root));
 
 const LEVEL_MARK = { error: '✗', warning: '⚠', open: '○' };
 const DISCLAIMER =
-  'This checks facts about the plan; it does not show that the page matches the references, and it is not a design approval.';
+  'This checks facts about the plan; it does not show that the page is any good or matches a reference, and it is not a design approval.';
 
 /** @param {string[]} names */
 const tasksFrom = (names) => {
@@ -149,7 +154,16 @@ const init = async (input) => {
       'init needs a task name, e.g. `pnpm design init expense-overview shot.png`.',
     );
   }
-  const result = await initTask({ root, task, images, title: values.title });
+  if (values.brief !== undefined && !values.brief.trim()) {
+    usageError('--brief says what is wanted, e.g. --brief "A page that …".');
+  }
+  const result = await initTask({
+    root,
+    task,
+    images,
+    title: values.title,
+    brief: values.brief?.trim(),
+  });
   if (!result.ok) {
     console.error(
       `[design] Nothing was written:\n${result.problems.map((p) => `  ✗ ${p}`).join('\n')}`,
@@ -165,6 +179,17 @@ const init = async (input) => {
     if (result.pending.length) {
       console.log(JSON.stringify(result.pending, null, 2));
     }
+    return 0;
+  }
+  if (values.brief !== undefined) {
+    console.log(
+      `  create  ${result.created}\n[design] Next (docs/recipes/design-from-brief.md):`,
+    );
+    console.log(`  1. Answer the questions of "brief" in ${paths.plan}: a sentence or two each.
+  2. Name the page, its states and regions, and the captures to look at
+     (phone, tablet, desktop, the longest language).
+  3. pnpm design check ${task} --ready, then build it
+  4. pnpm design capture ${task}, and look at every picture`);
     return 0;
   }
   console.log(
@@ -242,8 +267,7 @@ const capture = (mode, names) => {
       const geometry = scenario.geometry;
       const facts = [
         scenario.status,
-        geometry &&
-          `regions ${geometry.regions.filter((r) => r.status === 'found').length}/${geometry.regions.filter((r) => r.status !== 'not-measured').length}`,
+        geometry && `regions ${foundOf(geometry.regions)}`,
         geometry &&
           `arrangement mismatches ${geometry.relations.filter((r) => r.status === 'mismatch').length}`,
         scenario.a11y && `axe violations ${scenario.a11y.length}`,

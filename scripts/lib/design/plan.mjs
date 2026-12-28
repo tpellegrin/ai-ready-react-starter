@@ -1,8 +1,9 @@
 // @ts-check
 /**
  * The composition plan (`design/<task>/plan.json`): a small, versioned task
- * artifact that records how an agent read a set of reference images and how
- * it will build them from the project's public components. It is data only:
+ * artifact that records how an agent read a set of reference images, or what
+ * it decided when there were only words (`brief`), and how it will build the
+ * page from the project's public components. It is data only:
  * no field is ever executed, unknown keys are refused, and every string is
  * text to show (escaped) or a value to compare.
  *
@@ -23,6 +24,8 @@ import path from 'node:path';
 
 import ts from 'typescript';
 import { z } from 'zod';
+
+import { routePathProblem } from '../routes.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -91,6 +94,38 @@ const locatorSchema = z
   .strictObject(locatorShape)
   .refine(oneQuery, ONE_QUERY)
   .refine(nameWithRole, NAME_WITH_ROLE);
+
+/**
+ * What has to be decided when no image shows it
+ * (docs/recipes/design-from-brief.md). Each answer is a sentence or two.
+ */
+export const BRIEF_QUESTIONS = {
+  audience: 'Who comes here, from where, and what do they know already?',
+  task: 'What is the one thing they should understand or do here?',
+  content: 'What do they need to see, the most important first?',
+  direction:
+    'How should it feel, in three words? What must it not be mistaken for?',
+  type: 'Which typeface does which job, and how far apart are the sizes?',
+  layout:
+    'How wide is a line, which columns, which rhythm? What breaks it on purpose?',
+  density: 'How much belongs on one screen, and why?',
+  phone: 'What changes on a phone, beyond stacking?',
+  states: 'What shows while loading, when empty, on failure, with long text?',
+  motion: 'What moves, and what does that say? "Nothing" is an answer.',
+};
+const answer = text.nullable();
+const briefSchema = z.strictObject({
+  audience: answer,
+  task: answer,
+  content: answer,
+  direction: answer,
+  type: answer,
+  layout: answer,
+  density: answer,
+  phone: answer,
+  states: answer,
+  motion: answer,
+});
 
 const referenceSchema = z.strictObject({
   id,
@@ -196,13 +231,11 @@ const screenSchema = z.strictObject({
   id,
   title: text,
   route: z.strictObject({
-    path: z
-      .string()
-      .regex(
-        /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/,
-        'a route path such as /expenses or /flow/claim/details',
-      ),
-    group: z.enum(['user', 'guest', 'onboarding']),
+    path: z.string().refine((value) => routePathProblem(value) === null, {
+      error: (issue) =>
+        `a route path such as /expenses, /expenses/:id or /flow/claim/details (${routePathProblem(String(issue.input)) ?? ''})`,
+    }),
+    group: z.enum(['public', 'user', 'guest', 'onboarding']),
     /** `new` until this task scaffolds it, then `existing`. */
     status: z.enum(['new', 'existing']),
   }),
@@ -221,7 +254,7 @@ const screenSchema = z.strictObject({
 
 const flowSchema = z.strictObject({
   id,
-  group: z.enum(['user', 'guest']),
+  group: z.enum(['public', 'user', 'guest']),
   /** Screen ids in the order users go through them. */
   steps: z.array(id).min(2, 'a flow has at least two steps'),
   ...evidence,
@@ -371,7 +404,7 @@ const captureSchema = z.strictObject({
         '"fullPage" was removed: it grew the viewport to the content height, which changes vh units, height media queries and sticky elements. Use "extent": "scroll" for screenshots of the whole content at the requested viewport, or delete it for one viewport screenshot.',
     })
     .optional(),
-  session: z.enum(['guest', 'signed-in', 'needs-onboarding']),
+  session: z.enum(['guest', 'signed-in', 'needs-onboarding']).default('guest'),
   /** Every API call the page makes, answered with fixed data. */
   api: z.array(apiResponseSchema).default([]),
   /** Interactions that bring the page into the captured state. */
@@ -380,6 +413,11 @@ const captureSchema = z.strictObject({
   ready: z
     .array(readySchema)
     .min(1, 'say what must be on screen before capture'),
+  /**
+   * Regions this viewport keeps out of sight by design, e.g. links behind a
+   * phone's menu button. Fails when one is on screen after all.
+   */
+  hidden: z.array(id).default([]),
   timeoutMs: z.number().int().min(500).max(60_000).default(10_000),
   /** Also compared against a reviewed baseline (`pnpm design regress`). */
   regression: z.boolean().default(false),
@@ -445,6 +483,8 @@ export const planSchema = z.strictObject({
     requirements: z.array(z.strictObject({ id, text })).default([]),
     notes: z.string().optional(),
   }),
+  /** For a page designed from words. */
+  brief: briefSchema.optional(),
   references: z.array(referenceSchema).default([]),
   screens: z.array(screenSchema).default([]),
   flows: z.array(flowSchema).default([]),
@@ -585,19 +625,27 @@ export const parsePlan = (source) => {
 
 /** The skeleton `pnpm design init` writes. */
 export const skeletonPlan = (
-  /** @type {{ task: string, title: string, references: Reference[] }} */ {
+  /** @type {{ task: string, title: string, references: Reference[], brief?: string | undefined }} */ {
     task,
     title,
     references,
+    brief,
   },
 ) => ({
   schemaVersion: SCHEMA_VERSION,
   task,
   title,
   request: {
-    summary: 'TODO: what was asked, in the requester’s words',
+    summary: brief ?? 'TODO: what was asked, in the requester’s words',
     requirements: [],
   },
+  ...(brief === undefined
+    ? {}
+    : {
+        brief: Object.fromEntries(
+          Object.keys(BRIEF_QUESTIONS).map((question) => [question, null]),
+        ),
+      }),
   references,
   screens: [],
   flows: [],

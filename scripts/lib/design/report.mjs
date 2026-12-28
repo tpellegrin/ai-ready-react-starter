@@ -11,7 +11,7 @@
  * plan's review) and human review (recorded by a person; tools never set it).
  */
 
-import { describeSides } from './geometry.mjs';
+import { describeSides, foundOf } from './geometry.mjs';
 
 /**
  * @typedef {import('./plan.mjs').Plan} Plan
@@ -133,12 +133,21 @@ export const planSummary = (plan, check) => {
   }
   if (plan.request.requirements.length) lines.push('');
 
-  lines.push(
-    '## References',
-    '',
-    '| Id | File | Role | Fidelity | Image (px) | Viewport (CSS px) |',
-    '| --- | --- | --- | --- | --- | --- |',
-  );
+  if (plan.brief) {
+    lines.push('## Decisions', '');
+    for (const [question, answer] of Object.entries(plan.brief)) {
+      lines.push(`- **${question}:** ${m(answer ?? 'open')}`);
+    }
+    lines.push('');
+  }
+  if (plan.references.length) {
+    lines.push(
+      '## References',
+      '',
+      '| Id | File | Role | Fidelity | Image (px) | Viewport (CSS px) |',
+      '| --- | --- | --- | --- | --- | --- |',
+    );
+  }
   for (const ref of plan.references) {
     const target = [
       ref.screen && `screen ${ref.screen}`,
@@ -350,10 +359,6 @@ const overlays = (boxes, frame) =>
 /** @param {ScenarioResult} scenario */
 const scenarioSection = (scenario, /** @type {RunReport} */ run) => {
   const geometry = scenario.geometry;
-  const found =
-    geometry?.regions.filter((r) => r.status === 'found').length ?? 0;
-  const measured =
-    geometry?.regions.filter((r) => r.status !== 'not-measured').length ?? 0;
   const mismatches =
     geometry?.relations.filter((r) => r.status === 'mismatch').length ?? 0;
   const deviations =
@@ -377,7 +382,7 @@ const scenarioSection = (scenario, /** @type {RunReport} */ run) => {
     </h2>
     <p class="chips">
       <span class="${statusClass}">${scenario.status}</span>${geometry
-        ? html`<span>regions found ${found}/${measured}</span
+        ? html`<span>regions found ${foundOf(geometry.regions)}</span
             ><span
               >arrangement: ${mismatches} mismatch(es), ${deviations} documented
               deviation(s)</span
@@ -564,7 +569,8 @@ const scenarioSection = (scenario, /** @type {RunReport} */ run) => {
                   <td
                     class="${region.status === 'found'
                       ? 'ok'
-                      : region.status === 'not-measured'
+                      : region.status === 'not-measured' ||
+                          region.status === 'hidden as planned'
                         ? 'muted'
                         : 'bad'}"
                   >
@@ -774,7 +780,7 @@ export const runSummaryMarkdown = (run, reportPath) => {
     '| --- | --- | --- | --- | --- | --- |',
     ...run.scenarios.map((s) => {
       const regions = s.geometry?.regions ?? [];
-      return `| \`${s.id}\` | ${s.compare ? `\`${s.compare}\`` : '—'} | ${s.status}${s.failures.length ? ` (${s.failures.length} failure(s))` : ''} | ${regions.length ? `${regions.filter((r) => r.status === 'found').length}/${regions.filter((r) => r.status !== 'not-measured').length}` : '—'} | ${s.geometry ? s.geometry.relations.filter((r) => r.status === 'mismatch').length : '—'} | ${s.a11y ? s.a11y.length : '—'} |`;
+      return `| \`${s.id}\` | ${s.compare ? `\`${s.compare}\`` : '—'} | ${s.status}${s.failures.length ? ` (${s.failures.length} failure(s))` : ''} | ${regions.length ? foundOf(regions) : '—'} | ${s.geometry ? s.geometry.relations.filter((r) => r.status === 'mismatch').length : '—'} | ${s.a11y ? s.a11y.length : '—'} |`;
     }),
     '',
     `- Mechanical checks: ${run.ok ? 'passed' : 'failed'}.`,

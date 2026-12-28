@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { stripAnsi } from '../diagnostics.mjs';
+import { flattenMessages } from '../i18n.mjs';
 import { compareGeometry } from './geometry.mjs';
 import {
   createRunDir,
@@ -47,8 +48,15 @@ import {
 import { taskPaths } from './plan.mjs';
 
 /**
+ * A locator as the page is searched: any of several texts can match.
+ * @template T
+ * @typedef {Omit<T, 'name' | 'label' | 'text'> & { name?: string | string[], label?: string | string[], text?: string | string[] }} Located
+ */
+
+/**
  * @typedef {import('./plan.mjs').Plan} Plan
  * @typedef {import('./plan.mjs').Capture} Capture
+ * @typedef {import('./plan.mjs').Locator} Locator
  * @typedef {import('./report.mjs').ScenarioResult} ScenarioResult
  * @typedef {import('./report.mjs').RunReport} RunReport
  * @typedef {'capture' | 'regression'} Mode
@@ -57,10 +65,11 @@ import { taskPaths } from './plan.mjs';
  *   browser: Capture['browser'], viewport: Capture['viewport'],
  *   deviceScaleFactor: number, mobile: boolean, locale: string,
  *   colorScheme: Capture['colorScheme'], reducedMotion: Capture['reducedMotion'],
- *   extent: Capture['extent'], scrollContainer: import('./plan.mjs').Locator | null,
+ *   extent: Capture['extent'], scrollContainer: Located<Locator> | null,
  *   session: Capture['session'], api: Capture['api'],
- *   steps: Capture['steps'], ready: Capture['ready'], timeoutMs: number,
- *   regions: Array<{ id: string, label: string, locator: import('./plan.mjs').Locator }>,
+ *   steps: Array<Omit<Capture['steps'][number], 'target'> & { target?: Located<Locator> }>,
+ *   ready: Array<Located<Capture['ready'][number]>>, timeoutMs: number,
+ *   regions: Array<{ id: string, label: string, locator: Located<Locator> }>,
  *   output: { screenshot: string, result: string },
  *   baseline: string[] | null,
  * }} ManifestScenario
@@ -92,13 +101,62 @@ const revisionOf = (/** @type {string} */ root, spawn = defaultSpawn) => {
   };
 };
 
+/** @param {string} file @returns {unknown} */
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+/** The language a plan's locators are written in. */
+const BASE_LOCALE = 'en-US';
+
+/**
+ * A plan names what is on the page once, in the base language. For a
+ * capture in another one, each text that is one of the project's messages
+ * becomes its translation there, or a list where one English word has
+ * several ("Open" to do, "Open" to be). What is no message, such as a
+ * record's name or a text already in that language, stays as it is.
+ * @param {string} root
+ * @param {string} locale
+ */
+const translatorTo = (root, locale) => {
+  const messagesOf = (/** @type {string} */ name) => {
+    const file = path.join(root, 'src/i18n/locales', `${name}.json`);
+    return flattenMessages(fs.existsSync(file) ? readJson(file) : {});
+  };
+  const target = messagesOf(locale);
+  /** @type {Map<unknown, Set<string>>} */
+  const translations = new Map();
+  for (const [key, text] of messagesOf(BASE_LOCALE)) {
+    const translated = target.get(key);
+    if (typeof translated !== 'string') continue;
+    translations.set(
+      text,
+      (translations.get(text) ?? new Set()).add(translated),
+    );
+  }
+  /**
+   * @template {Locator} T
+   * @param {T} locator
+   * @returns {Located<T>}
+   */
+  return (locator) => {
+    const located = /** @type {Located<T>} */ ({ ...locator });
+    for (const field of /** @type {const} */ (['name', 'label', 'text'])) {
+      const [first, ...others] = translations.get(locator[field]) ?? [];
+      if (first !== undefined) {
+        located[field] = others.length ? [first, ...others] : first;
+      }
+    }
+    return located;
+  };
+};
+
 /**
  * The scenarios to run, resolved from the plan.
- * @param {{ plan: Plan, captures: Capture[], runDir: string, mode: Mode }} input
+ * @param {{ root: string, plan: Plan, captures: Capture[], runDir: string, mode: Mode }} input
  * @returns {ManifestScenario[]}
  */
-const manifestScenarios = ({ plan, captures, runDir, mode }) =>
+const manifestScenarios = ({ root, plan, captures, runDir, mode }) =>
   captures.map((capture) => {
+    const locate = translatorTo(root, capture.locale);
     const screen = plan.screens.find((s) => s.id === capture.screen);
     if (!screen) throw new Error(`capture ${capture.id}: unknown screen`);
     const regions = screen.regions
@@ -110,7 +168,7 @@ const manifestScenarios = ({ plan, captures, runDir, mode }) =>
       .map((region) => ({
         id: region.id,
         label: region.label,
-        locator: /** @type {import('./plan.mjs').Locator} */ (region.locator),
+        locator: locate(/** @type {Locator} */ (region.locator)),
       }));
     const prefix = `${plan.task}--${capture.id}`;
     return {
@@ -127,11 +185,15 @@ const manifestScenarios = ({ plan, captures, runDir, mode }) =>
       colorScheme: capture.colorScheme,
       reducedMotion: capture.reducedMotion,
       extent: capture.extent,
-      scrollContainer: capture.scrollContainer ?? null,
+      scrollContainer: capture.scrollContainer
+        ? locate(capture.scrollContainer)
+        : null,
       session: capture.session,
       api: capture.api,
-      steps: capture.steps,
-      ready: capture.ready,
+      steps: capture.steps.map(({ target, ...step }) =>
+        target ? { ...step, target: locate(target) } : step,
+      ),
+      ready: capture.ready.map(locate),
       timeoutMs: capture.timeoutMs,
       regions,
       output: {
@@ -247,9 +309,6 @@ export const classifyRegression = (message) => {
   return 'failed';
 };
 
-/** @param {string} file @returns {unknown} */
-const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-
 /**
  * The last lines of Playwright's output, for failures without a result.
  * @param {string} output
@@ -335,6 +394,7 @@ export const readOutcomes = (file) => {
  *   environment?: Record<string, unknown>,
  *   regions?: Array<{ id: string, found: boolean, visible: boolean, count: number, box: { x: number, y: number, width: number, height: number } | null }>,
  *   a11y?: Array<{ id: string, impact: string, help: string, targets: string[] }>,
+ *   tooWide?: string[],
  *   unexpectedRequests?: string[],
  *   regression?: { error: string | null, errors?: string[] },
  *   screenshots?: Array<{ file: string, scrollTop: number }>,
@@ -456,6 +516,9 @@ const scenarioResult = ({
       `${result.a11y.length} accessibility violation(s): ${result.a11y.map((v) => v.id).join(', ')}`,
     );
   }
+  for (const line of result.tooWide ?? []) {
+    failures.push(`wider than the screen, so cut off at the side: ${line}`);
+  }
   const frame = result.frame;
   const measured = new Map((result.regions ?? []).map((r) => [r.id, r]));
   const regions = (screen?.regions ?? [])
@@ -478,6 +541,7 @@ const scenarioResult = ({
         deviation: plan.deviations.some(
           (d) => d.screen === scenario.screen && d.region === region.id,
         ),
+        hidden: !!capture?.hidden.includes(region.id),
       };
     });
   const referenceFrame = reference
@@ -758,7 +822,7 @@ export const runScenarios = ({
   }
   const run = createRunDir(root, scope, label);
   const scenarios = work.flatMap(({ plan, captures }) =>
-    manifestScenarios({ plan, captures, runDir: run.dir, mode }),
+    manifestScenarios({ root, plan, captures, runDir: run.dir, mode }),
   );
   // The reviewed sets, as they are before Playwright runs (--update
   // rewrites them).
