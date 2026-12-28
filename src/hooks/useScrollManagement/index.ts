@@ -1,15 +1,24 @@
 import { useCallback, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import {
+  NavigationType,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
+
 import { useNavigation } from 'globals/context/NavigationContext';
 import { paths } from 'globals/paths';
 
-const POSITION_TTL_MS = 1000 * 60 * 60; // 1 hour
-
-// Routes that should preserve scroll position
+/**
+ * Pages that open where they were left however they are reached (a link
+ * included). Every page does so on Back and Forward.
+ */
 const LOCATIONS_TO_PERSIST: string[] = [
   paths.index,
   // Add other paths as needed
 ];
+
+const POSITION_TTL_MS = 1000 * 60 * 60; // 1 hour
+const MAX_ENTRIES = 100;
 
 type ScrollPosition = {
   left: number;
@@ -17,49 +26,55 @@ type ScrollPosition = {
   timestamp: number;
 };
 
-// Store scroll positions in memory
-const SCROLL_POSITIONS: Record<string, ScrollPosition> = {};
+/** In memory: by history entry (`location.key`), and by path for the list above. */
+const entryPositions = new Map<string, ScrollPosition>();
+const pathPositions = new Map<string, ScrollPosition>();
 
 /**
- * Hook for managing scroll positions across route changes
- * Provides methods for saving, restoring, and resetting scroll positions
+ * Hook for managing scroll positions across route changes: a new page starts
+ * at the top, Back and Forward return to where the page was.
  */
 export const useScrollManagement = () => {
   const { scrollRef } = useNavigation();
-  const location = useLocation();
+  const { key, pathname } = useLocation();
+  const navigationType = useNavigationType();
 
-  // Save scroll position when navigating away from persistent routes
+  // Remember where a page was when it is left.
   useEffect(() => {
     const scroller = scrollRef.current;
     return () => {
-      if (!scroller || !LOCATIONS_TO_PERSIST.includes(location.pathname))
-        return;
-
-      SCROLL_POSITIONS[location.pathname] = {
+      if (!scroller) return;
+      const position = {
         left: scroller.scrollLeft,
         top: scroller.scrollTop,
         timestamp: Date.now(),
       };
-    };
-  }, [scrollRef, location.pathname]);
-
-  // Restore scroll position for a specific path
-  const restoreScrollPosition = useCallback(
-    (pathname: string) => {
-      const position = SCROLL_POSITIONS[pathname];
-      if (!position || !scrollRef.current) return;
-
-      const isWithinTTL = Date.now() - position.timestamp < POSITION_TTL_MS;
-      if (isWithinTTL) {
-        scrollRef.current.scrollTo({
-          left: position.left,
-          top: position.top,
-          behavior: 'instant' as ScrollBehavior,
-        });
+      entryPositions.delete(key);
+      entryPositions.set(key, position);
+      const [oldest] = entryPositions.keys();
+      if (entryPositions.size > MAX_ENTRIES && oldest !== undefined) {
+        entryPositions.delete(oldest);
       }
-    },
-    [scrollRef],
-  );
+      if (LOCATIONS_TO_PERSIST.includes(pathname)) {
+        pathPositions.set(pathname, position);
+      }
+    };
+  }, [scrollRef, key, pathname]);
+
+  /** Puts the current page back where it was, if it should be. */
+  const restoreScrollPosition = useCallback(() => {
+    const position =
+      (navigationType === NavigationType.Pop
+        ? entryPositions.get(key)
+        : undefined) ?? pathPositions.get(pathname);
+    if (!position || !scrollRef.current) return;
+    if (Date.now() - position.timestamp >= POSITION_TTL_MS) return;
+    scrollRef.current.scrollTo({
+      left: position.left,
+      top: position.top,
+      behavior: 'instant',
+    });
+  }, [scrollRef, navigationType, key, pathname]);
 
   // Reset scroll to top
   const scrollToTop = useCallback(() => {
@@ -84,10 +99,5 @@ export const useScrollManagement = () => {
     }
   }, [scrollRef]);
 
-  return {
-    scrollRef,
-    restoreScrollPosition,
-    scrollToTop,
-    shouldPersistScroll: LOCATIONS_TO_PERSIST.includes(location.pathname),
-  };
+  return { scrollRef, restoreScrollPosition, scrollToTop };
 };

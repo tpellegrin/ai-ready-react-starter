@@ -5,4 +5,5 @@ declare module 'styled-components' {
   export interface DefaultTheme extends Theme {}
 }
 
-export type { Theme } from './types';
+export type { Theme, TypeRole } from './types';
+export type { ThemeChanges } from './extendTheme';

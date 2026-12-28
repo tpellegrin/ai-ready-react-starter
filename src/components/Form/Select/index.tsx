@@ -6,6 +6,7 @@ import {
   useImperativeHandle,
 } from 'react';
 
+import { Icon } from 'components/Icon';
 import { useI18n } from 'i18n/provider';
 
 import { Control } from '../common/Control';
@@ -141,9 +142,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           {renderOptions(options)}
         </Control.Field>
 
-        {endAdornment && (
-          <Control.Adornment $position="end">{endAdornment}</Control.Adornment>
-        )}
+        <Control.Adornment $position="end">
+          {endAdornment ?? <Icon name="chevronDown" />}
+        </Control.Adornment>
       </Control>
     );
   },

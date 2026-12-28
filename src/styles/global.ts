@@ -5,6 +5,8 @@ import { typography } from './themes/typography';
 
 export const GlobalStyle = createGlobalStyle`
   :root {
+    color-scheme: ${({ theme }) => theme.colorScheme};
+
     --route-transition-duration: ${TRANSITIONS.duration.default}ms;
   }
   
@@ -19,7 +21,14 @@ export const GlobalStyle = createGlobalStyle`
     padding: 0;
     overflow: hidden;
     overscroll-behavior: none;
+  }
+
+  /* Not on html: there it would shrink every rem in the app. */
+  body {
     ${typography.bodyMd};
+
+    color: ${({ theme }) => theme.colors.text.primary};
+    background-color: ${({ theme }) => theme.colors.surface.base};
   }
 
   html, body, #root, .app-root {
@@ -76,8 +85,18 @@ export const GlobalStyle = createGlobalStyle`
     }
   }
 
-  p {
+  /* Space between elements belongs to their container (gap). */
+  h1, h2, h3, h4, h5, h6, p {
     margin: 0;
     overflow-wrap: break-word;
+  }
+
+  /* On paper there is nothing to scroll: print the whole page. */
+  @media print {
+    html, body, #root, .app-root {
+      display: block;
+      height: auto;
+      overflow: visible;
+    }
   }
 `;

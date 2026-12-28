@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
+
+import { brand } from 'styles/themes/brand';
 
 import { Checkbox } from './index';
 
@@ -21,6 +23,22 @@ export const Default: Story = {
     await userEvent.click(canvas.getByText('Email me about updates'));
     await expect(checkbox).toBeChecked();
     await expect(args.onChange).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Easy to see, in the brand's colors, in every browser. */
+export const Appearance: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const { action, border } = brand.colors;
+    const checkbox = canvas.getByRole('checkbox');
+    await expect(checkbox).toHaveStyle({
+      appearance: 'none',
+      borderColor: border.control,
+    });
+    await userEvent.click(checkbox);
+    await waitFor(() =>
+      expect(checkbox).toHaveStyle({ backgroundColor: action.primary }),
+    );
   },
 };
 

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
+
+import { brand } from 'styles/themes/brand';
 
 import { Input } from '../Input';
 import { Select } from '../Select';
@@ -43,6 +45,13 @@ export const WithError: Story = {
     await expect(input).toHaveAttribute('aria-invalid', 'true');
     await expect(input).toHaveAccessibleDescription(
       'Shown to other people. This field is required.',
+    );
+    // The frame around the field says so, too.
+    const frame = input.parentElement?.lastElementChild ?? input;
+    const wanted = document.createElement('i');
+    wanted.style.color = brand.colors.feedback.error.border;
+    await waitFor(() =>
+      expect(getComputedStyle(frame).borderTopColor).toBe(wanted.style.color),
     );
   },
 };

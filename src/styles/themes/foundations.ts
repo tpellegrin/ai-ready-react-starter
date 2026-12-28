@@ -19,6 +19,7 @@ export const foundations = {
     gray50: '#F9F9F9',
     gray100: '#E7E6E6',
     gray150: '#A09D9B',
+    gray175: '#87827F',
     gray200: '#6E6965',
     gray250: '#3C3533',
     tan50: '#FAF8F4',
@@ -62,12 +63,11 @@ export const foundations = {
     pink150: '#A08276',
   },
   fonts: {
-    inter: 'Inter',
-    merriweather: 'Merriweather',
+    /** Loaded, and given a stand-in of the same size, by styles/fonts.ts. */
+    inter: "Inter, 'Inter Fallback'",
   },
   fontWeights: {
     inter: { light: 300, regular: 400, medium: 500, semibold: 600 },
-    merriweather: { regular: 400, bold: 700 },
   },
   radii: {
     none: '0px',

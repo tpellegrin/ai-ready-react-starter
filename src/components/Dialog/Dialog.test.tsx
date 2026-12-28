@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 
@@ -7,12 +7,13 @@ import { renderWithProviders } from 'test/utils';
 
 import { Dialog } from './index';
 
-const DialogHarness = ({ removeOpenerOnClose = false }) => {
+const DialogHarness = ({ removeOpenerOnClose = false, hasFallback = true }) => {
   const [open, setOpen] = useState(false);
   const [openerVisible, setOpenerVisible] = useState(true);
   const fallbackRef = useRef<HTMLButtonElement>(null);
   return (
     <>
+      <h1>Page</h1>
       <button ref={fallbackRef} type="button">
         Fallback
       </button>
@@ -29,7 +30,7 @@ const DialogHarness = ({ removeOpenerOnClose = false }) => {
         }}
         title="Details"
         description="More information."
-        fallbackFocus={() => fallbackRef.current}
+        {...(hasFallback ? { fallbackFocus: () => fallbackRef.current } : {})}
         footer={
           <button type="button" onClick={() => setOpen(false)}>
             Done
@@ -71,6 +72,38 @@ describe('Dialog', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByRole('button', { name: 'Fallback' })).toHaveFocus();
+  });
+
+  it('focuses the page’s heading when there is nothing else to go back to', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <DialogHarness removeOpenerOnClose hasFallback={false} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await screen.findByRole('dialog');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Page' })).toHaveFocus();
+  });
+
+  it('leaves the focus to the next page when its own is gone', async () => {
+    const { rerender } = renderWithProviders(
+      <main key="first">
+        <Dialog open onOpenChange={vi.fn()} title="Details">
+          Fields
+        </Dialog>
+      </main>,
+    );
+    await screen.findByRole('dialog');
+    rerender(
+      <main key="second">
+        <h1>Next page</h1>
+      </main>,
+    );
+    // Radix hands the focus back a moment after the dialog is gone.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(document.body).toHaveFocus();
   });
 });
 

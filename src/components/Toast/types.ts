@@ -10,3 +10,15 @@ export type ToastOptions = {
 export type ToastContextValue = {
   showToast: (toast: ToastOptions) => void;
 };
+
+export type ActiveToast = {
+  id: number;
+  title: string;
+  description: string | undefined;
+  tone: ToastTone;
+};
+
+export type ToasterProps = {
+  toasts: readonly ActiveToast[];
+  onDismiss: (id: number) => void;
+};

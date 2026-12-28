@@ -20,6 +20,11 @@ export type ColorsText = {
   onDarkSecondary: string;
   emphasis: string;
   accent: string;
+  /**
+   * Links in text, tables and headings, always underlined as well. `inherit`
+   * leaves them in the color of the text around them.
+   */
+  link: string;
   disabled: string;
 };
 
@@ -32,8 +37,9 @@ export type ColorsSurface = {
   overlay: string;
   /** subdued blocks, inputs, muted containers */
   muted: string;
-  /** a surface specifically used in dark contexts */
+  /** Dark ground (Section tone="inverse"); on it: `text.onDarkPrimary`. */
   onDark: string;
+  /** Ground in the brand's color (Section tone="accent"); on it: `action.onAccent`. */
   accent: string;
   glow: string;
   glowOnDark: string;
@@ -42,7 +48,10 @@ export type ColorsSurface = {
 };
 
 export type ColorsBorder = {
+  /** Hairlines that separate; too faint to identify a control. */
   default: string;
+  /** Edge of form controls (≥ 3:1 against their surroundings, WCAG 1.4.11). */
+  control: string;
   onDark: string;
   focus: string;
   transparent: string;
@@ -52,6 +61,8 @@ export type ColorsAction = {
   primary: string;
   primaryHover: string;
   primaryActive?: string;
+  /** Text and icons on `primary`. */
+  onPrimary: string;
   secondary: string;
   secondaryHover: string;
   secondaryActive?: string;
@@ -61,6 +72,8 @@ export type ColorsAction = {
   accent: string;
   accentHover: string;
   accentActive?: string;
+  /** Text and icons on `accent`. */
+  onAccent: string;
   disabled: string;
 };
 
@@ -144,7 +157,29 @@ export type Colors = {
   feedback: ColorsFeedback;
 };
 
+/** What a text is for. Sizes, line heights and tracking share these names. */
+export type TypeRole =
+  | 'caption'
+  | 'body'
+  | 'bodyLarge'
+  | 'headingXLarge'
+  | 'headingLarge'
+  | 'headingMedium'
+  | 'headingSmall'
+  | 'headingXSmall'
+  | 'accentXLarge'
+  | 'accentLarge'
+  | 'accentMedium'
+  | 'accentSmall'
+  | 'accentXSmall';
+
+/**
+ * The design contract: every value a component may use. A product changes
+ * its look in `brand.ts`, on top of `base.ts`.
+ */
 export type Theme = {
+  /** For what the browser draws itself: scrollbars, option lists, pickers. */
+  colorScheme: 'light' | 'dark';
   colors: Colors;
   gradients: {
     successToError: string;
@@ -167,22 +202,17 @@ export type Theme = {
     };
   };
   fontFamilies: {
+    /** Interface and running text. */
     primary: string;
+    /** `heading*` typography. */
+    heading: string;
+    /** `accent*` typography: display text. */
     accent: string;
   };
-  fontSizes: {
-    caption: string;
-    body: string;
-    headingXLarge: string;
-    headingLarge: string;
-    headingMedium: string;
-    headingSmall: string;
-    headingXSmall: string;
-    accentLarge: string;
-    accentMedium: string;
-    accentSmall: string;
-    accentXSmall: string;
-  };
+  /** The type scale (`typography.ts`). Any CSS length, e.g. a `clamp()`. */
+  fontSizes: Record<TypeRole, string>;
+  lineHeights: Record<TypeRole, number>;
+  letterSpacings: Record<TypeRole, string>;
   fontWeights: {
     primary: {
       regular: number;
@@ -200,6 +230,10 @@ export type Theme = {
     md: string;
     lg: string;
     full: string;
+    /** Buttons. */
+    button: string;
+    /** Inputs, selects and other form controls. */
+    control: string;
   };
   spacers: {
     none: string;
@@ -211,6 +245,17 @@ export type Theme = {
     lg: string;
     xl: string;
     xxl: string;
+  };
+  /** Page geometry. */
+  layout: {
+    /** Longest comfortable measure: text and forms. */
+    textWidth: string;
+    /** Tables, dashboards and multi-column sections. */
+    wideWidth: string;
+    /** Space between content and the edge of the screen. */
+    gutter: string;
+    /** Space between the sections of a long page. */
+    sectionGap: string;
   };
   /** Keyboard focus indicator (WCAG 2.4.7). Use via the `focusRing` mixin. */
   focus: {

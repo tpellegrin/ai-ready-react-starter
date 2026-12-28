@@ -35,8 +35,11 @@ describe('Toast', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(screen.getByRole('button', { name: 'Fail' }));
-    const region = screen.getByRole('region', { name: /Notifications/ });
-    expect(within(region).getByText('Saved')).toBeInTheDocument();
+    const region = await screen.findByRole('region', {
+      name: /Notifications/,
+    });
+    // Shown although what draws them loaded after the clicks.
+    expect(await within(region).findByText('Saved')).toBeInTheDocument();
     expect(within(region).getByText('Try again.')).toBeInTheDocument();
 
     const [dismissSaved] = within(region).getAllByRole('button', {
